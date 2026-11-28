@@ -1,0 +1,3028 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>全民全壘打 3D：2026 豪華冠軍賽季</title>
+    <!-- 引入 Tailwind CSS 與 Google Fonts Noto Sans TC -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <!-- 引入 Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --gold-primary: #fbbf24;
+            --gold-dark: #b45309;
+            --navy-bg: #0a0f1d;
+            --panel-bg: rgba(15, 23, 42, 0.92);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 手機直式 9:16 擬真外框（在手機上自動全螢幕） */
+        #mobile-frame {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 460px;
+            max-height: 920px;
+            background: #050811;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 0 2px rgba(251, 191, 36, 0.3);
+        }
+
+        @media (min-width: 500px) {
+            #mobile-frame {
+                height: 94vh;
+                border-radius: 32px;
+            }
+        }
+
+        /* Three.js 畫布 */
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+
+        /* UI 圖層 */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .pointer-auto {
+            pointer-events: auto;
+        }
+
+        /* 數字字體 */
+        .font-num {
+            font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+        }
+
+        /* 豪華金色漸層按鈕 */
+        .btn-gold {
+            background: linear-gradient(180deg, #fde047 0%, #f59e0b 55%, #b45309 100%);
+            border: 2px solid #fef08a;
+            box-shadow: 0 6px 0 #78350f, 0 12px 24px rgba(245, 158, 11, 0.45);
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s;
+        }
+        .btn-gold:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #78350f, 0 4px 10px rgba(245, 158, 11, 0.4);
+        }
+
+        /* 皇家藍按鈕 */
+        .btn-royal {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 60%, #1e3a8a 100%);
+            border: 1.5px solid #93c5fd;
+            box-shadow: 0 4px 0 #172554, 0 8px 16px rgba(29, 78, 216, 0.4);
+            transition: transform 0.08s ease;
+        }
+        .btn-royal:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #172554;
+        }
+
+        /* 翡翠綠按鈕（投球/確認） */
+        .btn-emerald {
+            background: linear-gradient(180deg, #34d399 0%, #059669 60%, #064e3b 100%);
+            border: 1.5px solid #a7f3d0;
+            box-shadow: 0 4px 0 #022c22, 0 8px 16px rgba(5, 150, 105, 0.4);
+            transition: transform 0.08s ease;
+        }
+        .btn-emerald:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #022c22;
+        }
+
+        /* 揮棒按鈕脈衝特效 */
+        .btn-swing {
+            background: radial-gradient(circle at 30% 30%, #ef4444, #b91c1c 70%, #7f1d1d);
+            border: 3px solid #fca5a5;
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.65), inset 0 4px 10px rgba(255,255,255,0.4);
+            transition: transform 0.06s ease;
+        }
+        .btn-swing:active {
+            transform: scale(0.92);
+        }
+
+        /* 火熱連擊特效 */
+        .fever-glow {
+            box-shadow: 0 0 22px rgba(249, 115, 22, 0.85), inset 0 0 12px rgba(253, 224, 71, 0.6);
+            border-color: #fb923c !important;
+        }
+        .btn-swing:active {
+            transform: scale(0.92);
+        }
+
+        /* 玻璃擬態卡片 */
+        .glass-card {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(251, 191, 36, 0.28);
+        }
+
+        /* 側邊圖示按鈕 */
+        .side-icon-btn {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+            border: 1.5px solid rgba(251, 191, 36, 0.4);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            transition: transform 0.12s ease;
+        }
+        .side-icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* 彈窗動畫 */
+        .modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.82);
+            backdrop-filter: blur(6px);
+            z-index: 30;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+        .modal-backdrop.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-box {
+            width: 100%;
+            max-height: 86%;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #fbbf24;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: scale(0.94);
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .modal-backdrop.active .modal-box {
+            transform: scale(1);
+        }
+
+        /* 隱藏滾動條但可滾動 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 擊球結果大字彈出動畫 */
+        @keyframes bannerPop {
+            0% { transform: scale(0.3) rotate(-6deg); opacity: 0; }
+            60% { transform: scale(1.12) rotate(2deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-banner {
+            animation: bannerPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 閃光掃過效果 */
+        @keyframes shine {
+            0% { left: -100%; }
+            100% { left: 200%; }
+        }
+        .shine-effect {
+            position: relative;
+            overflow: hidden;
+        }
+        .shine-effect::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+            transform: skewX(-25deg);
+            animation: shine 3s infinite;
+        }
+
+        /* Toast 提示訊息 */
+        #toast-msg {
+            position: absolute;
+            top: 84px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: linear-gradient(90deg, #b45309, #f59e0b, #b45309);
+            color: #fff;
+            font-weight: 800;
+            padding: 8px 20px;
+            border-radius: 999px;
+            border: 1.5px solid #fef08a;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+            white-space: nowrap;
+            font-size: 0.88rem;
+        }
+        #toast-msg.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+<div id="mobile-frame">
+    <!-- 3D 遊戲畫布 -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 全域 Toast 提示 -->
+    <div id="toast-msg">獲得獎勵！</div>
+
+    <!-- ==================== 1. 豪華版大廳首頁 UI ==================== -->
+    <div id="lobby-ui" class="ui-layer p-3.5">
+        <!-- 頂部狀態欄 -->
+        <div class="flex flex-col gap-2 pointer-auto">
+            <div class="flex items-center justify-between gap-1.5">
+                <!-- 玩家頭像與等級 -->
+                <div class="glass-card rounded-full pr-3 pl-1 py-1 flex items-center gap-2">
+                    <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 p-0.5 flex items-center justify-center shadow">
+                        <div id="lobby-avatar-icon" class="w-full h-full rounded-full bg-slate-900 flex items-center justify-center text-base">⚾</div>
+                    </div>
+                    <div class="leading-tight">
+                        <div class="text-[11px] text-amber-300 font-bold">LV.<span id="ui-player-lv" class="font-num">1</span> <span id="lobby-star-title">巨砲新星</span></div>
+                        <div id="lobby-star-name" class="text-xs text-white font-black tracking-wide">MVP_2026</div>
+                    </div>
+                </div>
+
+                <!-- 貨幣欄 -->
+                <div class="flex items-center gap-1.5">
+                    <!-- 金幣 -->
+                    <div class="glass-card rounded-full px-2.5 py-1 flex items-center gap-1">
+                        <span class="text-sm">🪙</span>
+                        <span id="ui-coins" class="font-num text-xs font-bold text-amber-300">2,500</span>
+                    </div>
+                    <!-- 鑽石 -->
+                    <div class="glass-card rounded-full px-2.5 py-1 flex items-center gap-1">
+                        <span class="text-sm">💎</span>
+                        <span id="ui-gems" class="font-num text-xs font-bold text-cyan-300">120</span>
+                    </div>
+                    <!-- 音效開關 -->
+                    <button id="btn-sound-toggle" class="glass-card w-8 h-8 rounded-full flex items-center justify-center text-sm active:scale-90">
+                        🔊
+                    </button>
+                </div>
+            </div>
+
+            <!-- 賽季通行證迷你橫幅 -->
+            <div onclick="openModal('modal-pass')" class="glass-card rounded-2xl p-2.5 flex items-center justify-between cursor-pointer active:scale-[0.98] transition border-amber-400/50">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-xl shadow-lg">
+                        🏆
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-black text-amber-300 tracking-wider">2026 冠軍賽季</span>
+                            <span id="lobby-deluxe-badge" class="text-[10px] px-1.5 py-0.2 bg-amber-500/30 border border-amber-400 rounded text-amber-200 font-bold">免費版</span>
+                        </div>
+                        <div class="w-36 h-2 bg-slate-800 rounded-full mt-1 overflow-hidden border border-slate-700">
+                            <div id="lobby-pass-bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-200" style="width: 30%;"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-slate-300">通行證等級</div>
+                    <div class="font-num text-sm font-black text-white">LV.<span id="lobby-pass-lv">1</span> <span class="text-amber-400 text-xs">▶</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中間左右兩側功能按鈕區 -->
+        <div class="flex justify-between items-center my-auto px-0.5">
+            <!-- 左側快捷按鈕 -->
+            <div class="flex flex-col gap-2.5 pointer-auto">
+                <button onclick="claimDailyCheckin()" id="btn-checkin" class="side-icon-btn w-16 py-2 rounded-2xl flex flex-col items-center gap-0.5 relative">
+                    <span id="checkin-dot" class="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 rounded-full border-2 border-slate-900 animate-ping"></span>
+                    <span id="checkin-dot-static" class="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 rounded-full border-2 border-slate-900"></span>
+                    <span class="text-xl">📅</span>
+                    <span class="text-[10px] font-bold text-white">每日簽到</span>
+                </button>
+
+                <button onclick="openModal('modal-missions')" class="side-icon-btn w-16 py-2 rounded-2xl flex flex-col items-center gap-0.5 relative">
+                    <span id="mission-claim-dot" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 bg-emerald-400 rounded-full border-2 border-slate-900 animate-bounce"></span>
+                    <span class="text-xl">📋</span>
+                    <span class="text-[10px] font-bold text-emerald-300">成就任務</span>
+                </button>
+
+                <button onclick="openModal('modal-pass')" class="side-icon-btn w-16 py-2 rounded-2xl flex flex-col items-center gap-0.5 relative">
+                    <span class="text-xl">🎖️</span>
+                    <span class="text-[10px] font-bold text-amber-300">賽季通行</span>
+                </button>
+
+                <button onclick="cycleStadiumTheme()" class="side-icon-btn w-16 py-2 rounded-2xl flex flex-col items-center gap-0.5">
+                    <span class="text-xl" id="theme-icon">🏟️</span>
+                    <span class="text-[10px] font-bold text-cyan-200" id="theme-label">夜間巨蛋</span>
+                </button>
+            </div>
+
+            <!-- 中央提示與當前展示球員徽章 -->
+            <div class="self-end mb-1 pointer-events-none flex flex-col items-center gap-1.5">
+                <div id="lobby-player-badge" class="glass-card px-3 py-1 rounded-full flex items-center gap-1.5 border-amber-400/40">
+                    <span id="lobby-player-rarity" class="text-[10px] font-black px-1.5 py-0.2 rounded bg-amber-400 text-slate-950">SSR</span>
+                    <span id="lobby-player-display" class="text-xs font-black text-white">#99 雷神索爾</span>
+                    <span class="text-[10px] text-amber-300 font-bold" id="lobby-player-skill">【滿壘之王】</span>
+                </div>
+                <div class="text-[10px] text-amber-200/80 bg-slate-950/60 px-2.5 py-0.5 rounded-full border border-white/10">
+                    ↔ 左右滑動 360° 檢視球員與球棒
+                </div>
+            </div>
+
+            <!-- 右側快捷按鈕 -->
+            <div class="flex flex-col gap-2.5 pointer-auto">
+                <button onclick="openModal('modal-gacha')" class="side-icon-btn w-16 py-2 rounded-2xl flex flex-col items-center gap-0.5 relative border-purple-400/60">
+                    <span class="absolute -top-1.5 -left-1 bg-purple-600 text-[9px] font-black px-1.5 rounded-full text-white">SSR</span>
+                    <span class="text-xl">🌟</span>
+                    <span class="text-[10px] font-bold text-purple-200">球員招募</span>
+                </button>
+
+                <button onclick="openModal('modal-roster')" class="side-icon-btn w-16 py-2 rounded-2xl flex flex-col items-center gap-0.5">
+                    <span class="text-xl">🧢</span>
+                    <span class="text-[10px] font-bold text-cyan-200">先發陣容</span>
+                </button>
+
+                <button onclick="openModal('modal-shop')" class="side-icon-btn w-16 py-2 rounded-2xl flex flex-col items-center gap-0.5 relative">
+                    <span class="absolute -top-1.5 -left-1 bg-rose-600 text-[9px] font-black px-1.5 rounded-full text-white">HOT</span>
+                    <span class="text-xl">🏪</span>
+                    <span class="text-[10px] font-bold text-amber-300">活動商店</span>
+                </button>
+
+                <button onclick="openModal('modal-gear')" class="side-icon-btn w-16 py-2 rounded-2xl flex flex-col items-center gap-0.5">
+                    <span class="text-xl">🏏</span>
+                    <span class="text-[10px] font-bold text-white">球棒庫</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 底部裝備狀態、三大模式選擇器與開始按鈕 -->
+        <div class="flex flex-col gap-2.5 pointer-auto pb-1">
+            <!-- 當前裝備球棒與代幣資訊條 -->
+            <div onclick="openModal('modal-gear')" class="glass-card rounded-2xl px-3 py-1.5 flex items-center justify-between cursor-pointer">
+                <div class="flex items-center gap-2">
+                    <div id="lobby-bat-icon" class="w-8 h-8 rounded-xl bg-slate-800 border border-amber-400/50 flex items-center justify-center text-base">🏏</div>
+                    <div>
+                        <div class="text-[10px] text-slate-400">裝備球棒 • <span class="text-orange-400 font-bold">🔥代幣 <span id="ui-tokens" class="font-num">50</span></span></div>
+                        <div id="lobby-bat-name" class="text-xs font-black text-white">經典白蠟木棒</div>
+                    </div>
+                </div>
+                <div class="flex gap-2.5 text-right">
+                    <div>
+                        <div class="text-[9px] text-slate-400">總力量</div>
+                        <div id="lobby-bat-pwr" class="font-num text-xs font-bold text-rose-400">75</div>
+                    </div>
+                    <div>
+                        <div class="text-[9px] text-slate-400">總技巧</div>
+                        <div id="lobby-bat-cnt" class="font-num text-xs font-bold text-emerald-400">75</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 三大遊戲模式選擇卡片 -->
+            <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="selectGameMode('derby')" id="mode-card-derby" class="glass-card rounded-xl p-2 text-center border-2 border-amber-400 bg-amber-500/20 transition">
+                    <div class="text-base">🔥</div>
+                    <div class="text-[11px] font-black text-white">全壘打大賽</div>
+                    <div class="text-[9px] text-amber-300">連擊火熱加倍</div>
+                </button>
+                <button onclick="selectGameMode('duel')" id="mode-card-duel" class="glass-card rounded-xl p-2 text-center border border-slate-700 opacity-80 transition">
+                    <div class="text-base">⚔️</div>
+                    <div class="text-[11px] font-black text-white">投打對決賽</div>
+                    <div class="text-[9px] text-cyan-300">1v1 攻守交替</div>
+                </button>
+                <button onclick="selectGameMode('target')" id="mode-card-target" class="glass-card rounded-xl p-2 text-center border border-slate-700 opacity-80 transition">
+                    <div class="text-base">🎯</div>
+                    <div class="text-[11px] font-black text-white">日常標靶賽</div>
+                    <div class="text-[9px] text-emerald-300">擊中光圈爆分</div>
+                </button>
+            </div>
+
+            <!-- 開始對決主按鈕 -->
+            <button onclick="startGameMode()" class="btn-gold shine-effect w-full py-3.5 rounded-2xl flex flex-col items-center justify-center cursor-pointer">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">⚾</span>
+                    <span id="start-btn-title" class="text-lg font-black text-slate-950 tracking-wider">開始全壘打大賽</span>
+                </div>
+                <span id="start-btn-sub" class="text-[10px] font-bold text-amber-950/80 tracking-widest">HOME RUN DERBY • 10 球火熱挑戰</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 2. 3D 打擊與投球對決遊戲中 UI ==================== -->
+    <div id="gameplay-ui" class="ui-layer p-3 hidden">
+        <!-- 頂部計分板 -->
+        <div class="flex flex-col gap-2 pointer-auto">
+            <div class="flex items-center justify-between gap-1">
+                <button onclick="exitToLobby()" class="glass-card px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-200 flex items-center gap-1 active:scale-95">
+                    ◀ 大廳
+                </button>
+
+                <!-- 計分與局況面板 -->
+                <div id="hud-scoreboard" class="glass-card px-3 py-1 rounded-2xl flex items-center gap-3 border-amber-400/50">
+                    <div class="text-center">
+                        <div id="hud-col1-label" class="text-[9px] text-slate-400">總積分</div>
+                        <div id="hud-score" class="font-num text-sm font-black text-amber-400">0</div>
+                    </div>
+                    <div class="h-5 w-[1px] bg-slate-700"></div>
+                    <div class="text-center">
+                        <div id="hud-col2-label" class="text-[9px] text-slate-400">全壘打</div>
+                        <div id="hud-hr" class="font-num text-sm font-black text-rose-400">0</div>
+                    </div>
+                    <div class="h-5 w-[1px] bg-slate-700"></div>
+                    <div class="text-center">
+                        <div id="hud-col3-label" class="text-[9px] text-slate-400">剩餘球數</div>
+                        <div id="hud-balls" class="font-num text-sm font-black text-cyan-300">10</div>
+                    </div>
+                </div>
+
+                <!-- 切換左右打（投球回合隱藏） -->
+                <button onclick="toggleBatterHand()" id="btn-hand" class="glass-card px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-300 active:scale-95">
+                    右打
+                </button>
+            </div>
+
+            <!-- 第二排：投球資訊條 + 右上角擊球落點迷你雷達圖 (Spray Chart) -->
+            <div class="flex items-start justify-between">
+                <div class="flex flex-col gap-1">
+                    <div id="pitch-info-pill" class="glass-card px-3 py-1 rounded-full flex items-center gap-1.5 opacity-0 transition-opacity duration-200">
+                        <span id="pitch-type-text" class="text-[11px] font-black text-amber-300">四縫線直球</span>
+                        <span class="text-slate-500">|</span>
+                        <span id="pitch-speed-text" class="font-num text-[11px] font-bold text-white">152 km/h</span>
+                    </div>
+                    <!-- 投打對決好壞球燈號 -->
+                    <div id="duel-count-pill" class="hidden glass-card px-3 py-1 rounded-full flex items-center gap-2 text-[10px] font-bold">
+                        <span class="text-amber-300" id="duel-half-text">1局上 進攻</span>
+                        <span class="text-slate-400">出局 <strong id="duel-outs" class="text-rose-400 font-num">0</strong>/2</span>
+                    </div>
+                </div>
+
+                <!-- 迷你球場落點雷達圖 (Spray Chart) -->
+                <div class="glass-card p-1.5 rounded-2xl flex flex-col items-center pointer-auto">
+                    <canvas id="spray-chart-canvas" width="76" height="76" class="rounded-xl bg-slate-950/80"></canvas>
+                    <span class="text-[8px] text-slate-400 font-bold mt-0.5 tracking-wider">落點分析圖</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中央擊球/投球結果大字播報 -->
+        <div id="hit-result-overlay" class="my-auto flex flex-col items-center justify-center pointer-events-none hidden">
+            <div id="hit-result-title" class="text-4xl font-black italic tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-600 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">
+                HOME RUN!
+            </div>
+            <div id="hit-result-sub" class="mt-1 px-4 py-1 rounded-full bg-slate-950/85 border border-amber-400/50 text-xs font-bold text-white">
+                飛行距離 138 公尺 • 初速 172 km/h
+            </div>
+        </div>
+
+        <!-- 底部操作區 A：打擊揮棒控制面板 -->
+        <div id="batting-controls" class="flex flex-col items-center gap-2 pb-1 pointer-auto">
+            <div id="timing-hint" class="text-xs font-bold text-white/90 bg-slate-950/70 px-3 py-1 rounded-full border border-white/10">
+                光圈縮至綠色時點擊揮棒！
+            </div>
+
+            <div class="w-full flex items-center justify-between px-2">
+                <div class="text-left">
+                    <div class="text-[10px] text-slate-400">連擊熱度</div>
+                    <div id="hud-combo-box" class="font-num text-base font-black text-emerald-400"><span id="hud-combo">0</span> COMBO</div>
+                    <div id="fever-badge" class="hidden text-[9px] font-black text-orange-400 animate-pulse">🔥 FEVER 2X 加倍!</div>
+                </div>
+
+                <!-- 大顆揮棒按鈕 -->
+                <button id="btn-swing" onpointerdown="triggerSwing()" class="btn-swing w-24 h-24 rounded-full flex flex-col items-center justify-center cursor-pointer">
+                    <span class="text-2xl">🏏</span>
+                    <span class="text-sm font-black text-white tracking-wider">揮棒</span>
+                    <span class="text-[9px] text-red-200 font-bold">SWING</span>
+                </button>
+
+                <div class="text-right">
+                    <div class="text-[10px] text-slate-400">本局賽季XP</div>
+                    <div class="font-num text-base font-black text-amber-300">+<span id="hud-xp">0</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部操作區 B：3D 投球模式控制面板（投打對決下半局守備時顯示） -->
+        <div id="pitching-controls" class="hidden flex-col items-center gap-2 pb-1 pointer-auto">
+            <!-- 投球精準度節奏條 -->
+            <div id="pitch-meter-wrap" class="hidden w-full max-w-xs glass-card p-2.5 rounded-2xl flex flex-col items-center gap-1.5 border-cyan-400/60">
+                <div class="text-[11px] font-black text-cyan-300">在光標進入金色甜蜜區時點擊「出手投球」！</div>
+                <div class="relative w-full h-4 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                    <!-- 甜蜜區 -->
+                    <div class="absolute top-0 bottom-0 left-[42%] w-[16%] bg-amber-400/80"></div>
+                    <!-- 移動游標 -->
+                    <div id="pitch-meter-cursor" class="absolute top-0 bottom-0 w-2 bg-white shadow-[0_0_8px_#fff]" style="left: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- 球種選擇與九宮格瞄準提示 -->
+            <div id="pitch-select-panel" class="w-full glass-card p-2.5 rounded-2xl flex flex-col gap-2">
+                <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-amber-300 font-black">1. 選擇球種 & 點擊好球帶九宮格瞄準</span>
+                    <span class="text-slate-300 font-num">王牌：<span id="pitcher-hud-name">大谷翔平風</span></span>
+                </div>
+
+                <!-- 4 大球種按鈕 -->
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button onclick="selectPitchToThrow(0)" id="pbtn-0" class="py-1.5 px-1 rounded-xl bg-amber-500/30 border border-amber-400 text-[10px] font-black text-white">
+                        🔥 直球<br><span class="text-[9px] text-amber-200 font-num">158km</span>
+                    </button>
+                    <button onclick="selectPitchToThrow(1)" id="pbtn-1" class="py-1.5 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-[10px] font-bold text-slate-300">
+                        🌀 滑球<br><span class="text-[9px] text-cyan-300 font-num">142km</span>
+                    </button>
+                    <button onclick="selectPitchToThrow(2)" id="pbtn-2" class="py-1.5 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-[10px] font-bold text-slate-300">
+                        🌈 大曲球<br><span class="text-[9px] text-purple-300 font-num">125km</span>
+                    </button>
+                    <button onclick="selectPitchToThrow(3)" id="pbtn-3" class="py-1.5 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-[10px] font-bold text-slate-300">
+                        ⬇️ 指叉球<br><span class="text-[9px] text-emerald-300 font-num">138km</span>
+                    </button>
+                </div>
+
+                <!-- 投球主按鈕 -->
+                <button id="btn-throw-ball" onclick="handlePitchActionBtn()" class="btn-emerald w-full py-3 rounded-xl text-sm font-black text-white tracking-wider">
+                    ⚾ 開始蓄力投球
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 1：2026 冠軍賽季通行證 ==================== -->
+    <div id="modal-pass" class="modal-backdrop">
+        <div class="modal-box">
+            <!-- 標題欄 -->
+            <div class="p-4 bg-gradient-to-r from-amber-600/30 via-slate-900 to-amber-600/30 border-b border-amber-400/30 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-amber-400">SEASON 2026</div>
+                    <h2 class="text-lg font-black text-white">🏆 冠軍賽季通行證</h2>
+                </div>
+                <button onclick="closeModal('modal-pass')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold flex items-center justify-center">✕</button>
+            </div>
+
+            <!-- 賽季進度與解鎖豪華版橫幅 -->
+            <div class="p-3.5 bg-slate-900/90 border-b border-slate-800 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-300">目前賽季等級：<strong class="text-amber-400 font-num text-sm">LV.<span id="pass-modal-lv">1</span></strong></span>
+                    <span class="text-slate-400 font-num">XP: <span id="pass-modal-xp">0</span> / 500</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="pass-modal-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300" style="width: 20%;"></div>
+                </div>
+
+                <!-- 豪華版解鎖按鈕 -->
+                <div id="deluxe-unlock-banner" class="mt-1 p-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-purple-600/20 border border-amber-400/60 flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-black text-amber-300">👑 豪華版通行證 (DELUXE PASS)</div>
+                        <div class="text-[11px] text-slate-300">解鎖傳說級球棒「黃金王者」與海量鑽石！</div>
+                    </div>
+                    <button onclick="unlockDeluxePass()" class="btn-gold px-3 py-1.5 rounded-xl text-xs font-black text-slate-950 whitespace-nowrap">
+                        免費體驗解鎖
+                    </button>
+                </div>
+            </div>
+
+            <!-- 雙軌表頭 -->
+            <div class="grid grid-cols-12 px-3 py-2 bg-slate-950 text-[11px] font-bold text-center border-b border-slate-800">
+                <div class="col-span-2 text-slate-400">等級</div>
+                <div class="col-span-5 text-cyan-300">免費路線</div>
+                <div class="col-span-5 text-amber-400">👑 豪華版路線</div>
+            </div>
+
+            <!-- 獎勵列表 -->
+            <div id="pass-tiers-list" class="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-2.5">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 2：限時活動商店 ==================== -->
+    <div id="modal-shop" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="p-4 bg-gradient-to-r from-rose-600/30 via-slate-900 to-amber-600/30 border-b border-amber-400/30 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-rose-400">LIMITED EVENT SHOP</div>
+                    <h2 class="text-lg font-black text-white">🏪 冠軍活動特惠商店</h2>
+                </div>
+                <button onclick="closeModal('modal-shop')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold flex items-center justify-center">✕</button>
+            </div>
+
+            <!-- 玩家目前資產顯示 -->
+            <div class="px-4 py-2.5 bg-slate-950 flex justify-around border-b border-slate-800 text-xs font-bold">
+                <div class="flex items-center gap-1 text-amber-300">🪙 <span id="shop-coins" class="font-num">2500</span></div>
+                <div class="flex items-center gap-1 text-cyan-300">💎 <span id="shop-gems" class="font-num">120</span></div>
+                <div class="flex items-center gap-1 text-orange-400">🔥 <span id="shop-tokens" class="font-num">50</span></div>
+            </div>
+
+            <!-- 商品列表 -->
+            <div id="shop-items-list" class="flex-1 overflow-y-auto no-scrollbar p-3.5 grid grid-cols-1 gap-3">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 3：球棒裝備庫 ==================== -->
+    <div id="modal-gear" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="p-4 bg-slate-900 border-b border-amber-400/30 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-amber-400">EQUIPMENT & BATS</div>
+                    <h2 class="text-lg font-black text-white">🏏 傳奇球棒裝備庫</h2>
+                </div>
+                <button onclick="closeModal('modal-gear')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold flex items-center justify-center">✕</button>
+            </div>
+
+            <div id="gear-bats-list" class="flex-1 overflow-y-auto no-scrollbar p-3.5 flex flex-col gap-3">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 4：單局比賽結算面板 ==================== -->
+    <div id="modal-summary" class="modal-backdrop">
+        <div class="modal-box p-5 text-center items-center">
+            <div class="text-3xl mb-1">🏆</div>
+            <h2 id="sum-title" class="text-2xl font-black text-amber-400 tracking-wide">對決挑戰完成！</h2>
+            <p id="sum-subtitle" class="text-xs text-slate-400 mt-0.5">2026 冠軍賽季積分已結算</p>
+
+            <div class="w-full glass-card rounded-2xl p-4 my-3 grid grid-cols-3 gap-2">
+                <div>
+                    <div id="sum-stat1-label" class="text-[11px] text-slate-400">最終得分</div>
+                    <div id="sum-score" class="font-num text-xl font-black text-white mt-0.5">0</div>
+                </div>
+                <div>
+                    <div id="sum-stat2-label" class="text-[11px] text-slate-400">全壘打數</div>
+                    <div id="sum-hr" class="font-num text-xl font-black text-rose-400 mt-0.5">0</div>
+                </div>
+                <div>
+                    <div id="sum-stat3-label" class="text-[11px] text-slate-400">最遠距離</div>
+                    <div id="sum-dist" class="font-num text-xl font-black text-cyan-300 mt-0.5">0m</div>
+                </div>
+            </div>
+
+            <div class="w-full bg-slate-900/90 rounded-2xl p-3.5 border border-amber-400/30 mb-4">
+                <div class="text-xs font-bold text-amber-300 mb-2">獲得戰利品獎勵</div>
+                <div class="flex justify-center gap-5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-lg">🪙</span>
+                        <span id="sum-coins" class="font-num text-base font-black text-amber-300">+0</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-lg">🔥</span>
+                        <span id="sum-tokens" class="font-num text-base font-black text-orange-400">+0</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-lg">⭐</span>
+                        <span id="sum-xp" class="font-num text-base font-black text-emerald-400">+0 XP</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full flex gap-3">
+                <button onclick="exitToLobby()" class="flex-1 py-3 rounded-xl bg-slate-800 border border-slate-600 text-sm font-bold text-white active:scale-95">
+                    返回大廳
+                </button>
+                <button onclick="restartGameFromSummary()" class="flex-1 btn-gold py-3 rounded-xl text-sm font-black text-slate-950">
+                    再戰一局
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 5：球員招募抽卡系統 (Scouting / Gacha) ==================== -->
+    <div id="modal-gacha" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="p-4 bg-gradient-to-r from-purple-700/40 via-slate-900 to-amber-600/30 border-b border-purple-400/40 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-purple-300">LEGENDARY SCOUTING</div>
+                    <h2 class="text-lg font-black text-white">🌟 傳奇球星招募扭蛋</h2>
+                </div>
+                <button onclick="closeModal('modal-gacha')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold flex items-center justify-center">✕</button>
+            </div>
+
+            <div class="p-4 flex-1 overflow-y-auto no-scrollbar flex flex-col gap-3">
+                <!-- 活動 UP 卡池宣傳卡 -->
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-indigo-900 via-purple-900/80 to-slate-900 border border-amber-400/60 text-center relative overflow-hidden">
+                    <div class="text-[10px] font-black text-amber-300 tracking-widest">2026 冠軍限定卡池 • SSR 機率 UP!</div>
+                    <div class="text-xl font-black text-white mt-1">二刀流傳說 & 雷神巨砲</div>
+                    <div class="text-xs text-purple-200 mt-1">招募 SSR 球星解鎖專屬大廳 3D 外觀與強大被動技能！</div>
+                    <div class="flex justify-center gap-2 mt-3 text-[10px] font-bold">
+                        <span class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40">SSR 8%</span>
+                        <span class="px-2 py-0.5 rounded bg-purple-400/20 text-purple-300 border border-purple-400/40">SR 32%</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-700/60 text-slate-300">R 60%</span>
+                    </div>
+                </div>
+
+                <!-- 抽卡結果展示區 -->
+                <div id="gacha-results-box" class="hidden flex-col gap-2">
+                    <div class="text-xs font-black text-amber-300 text-center">🎉 招募結果！</div>
+                    <div id="gacha-cards-grid" class="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto no-scrollbar p-1"></div>
+                </div>
+
+                <!-- 抽卡按鈕區 -->
+                <div class="grid grid-cols-2 gap-3 mt-auto pt-2">
+                    <button onclick="pullGacha(1)" class="btn-royal py-3 rounded-2xl flex flex-col items-center">
+                        <span class="text-xs font-black text-white">單次招募</span>
+                        <span class="text-[11px] font-num text-cyan-200 mt-0.5">💎 30 鑽石</span>
+                    </button>
+                    <button onclick="pullGacha(10)" class="btn-gold shine-effect py-3 rounded-2xl flex flex-col items-center">
+                        <span class="text-xs font-black text-slate-950">十連豪華招募</span>
+                        <span class="text-[11px] font-num font-bold text-amber-950 mt-0.5">💎 270 鑽石 (保底SR+)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 6：先發陣容與 3D 展示球員選擇 (Lineup) ==================== -->
+    <div id="modal-roster" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="p-4 bg-slate-900 border-b border-cyan-400/30 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-cyan-400">TEAM LINEUP & 3D AVATAR</div>
+                    <h2 class="text-lg font-black text-white">🧢 先發陣容與大廳展示</h2>
+                </div>
+                <button onclick="closeModal('modal-roster')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div id="roster-list" class="flex-1 overflow-y-auto no-scrollbar p-3.5 flex flex-col gap-2.5">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 7：成就與每日任務 (Missions) ==================== -->
+    <div id="modal-missions" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="p-4 bg-gradient-to-r from-emerald-700/30 via-slate-900 to-slate-900 border-b border-emerald-400/30 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-emerald-400">DAILY & SEASON MISSIONS</div>
+                    <h2 class="text-lg font-black text-white">📋 冠軍成就任務中心</h2>
+                </div>
+                <button onclick="closeModal('modal-missions')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div id="missions-list" class="flex-1 overflow-y-auto no-scrollbar p-3.5 flex flex-col gap-2.5">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. Web Audio API 程式化合成音效引擎（含三振拉弓、捕手接球、擊球與煙火）
+ * ============================================================================
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    // UI 點擊清脆音效
+    playClick() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(1100, now + 0.06);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+    }
+
+    // 揮棒破風聲
+    playSwing() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.18;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(300, now);
+        filter.frequency.exponentialRampToValueAtTime(900, now + 0.15);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+    }
+
+    // 清脆木棒/金屬擊球聲
+    playBatHit(isHomeRun = false) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        // 衝擊瞬態
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isHomeRun ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(isHomeRun ? 240 : 180, now);
+        osc.frequency.exponentialRampToValueAtTime(45, now + 0.16);
+
+        gain.gain.setValueAtTime(0.7, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+
+        // 清脆共鳴音
+        const ping = this.ctx.createOscillator();
+        const pingGain = this.ctx.createGain();
+        ping.type = 'sine';
+        ping.frequency.setValueAtTime(isHomeRun ? 1320 : 880, now);
+        ping.frequency.exponentialRampToValueAtTime(isHomeRun ? 660 : 440, now + 0.14);
+        pingGain.gain.setValueAtTime(0.35, now);
+        pingGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        ping.connect(pingGain);
+        pingGain.connect(this.ctx.destination);
+        ping.start(now);
+        ping.stop(now + 0.15);
+
+        if (isHomeRun) {
+            this.playCheerAndFireworks();
+        }
+    }
+
+    // 捕手接球手套悶響聲
+    playCatcherMitt() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+        gain.gain.setValueAtTime(0.55, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+    }
+
+    // 主審拉弓三振出局音效
+    playStrikeoutCall() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        [330, 440, 659.25].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + i * 0.08);
+            gain.gain.setValueAtTime(0.16, now + i * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.3);
+        });
+    }
+
+    // 全壘打歡呼與煙火音效
+    playCheerAndFireworks() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        // 勝利和弦
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+            gain.gain.setValueAtTime(0.18, now + idx * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.55);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.07);
+            osc.stop(now + idx * 0.07 + 0.55);
+        });
+    }
+
+    // 領取獎勵音效
+    playReward() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        [587.33, 880, 1174.66].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.06);
+            gain.gain.setValueAtTime(0.2, now + i * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.06);
+            osc.stop(now + i * 0.06 + 0.25);
+        });
+    }
+}
+
+const sfx = new SoundEngine();
+
+/**
+ * ============================================================================
+ * 2. 遊戲資料庫與存檔系統 (LocalStorage)
+ * ============================================================================
+ */
+const PLAYERS_CATALOG = [
+    {
+        id: 'p_rookie',
+        name: '林晨曦',
+        number: '24',
+        rarity: 'R',
+        role: '外野手',
+        jerseyColor: 0xf8fafc,
+        trimColor: 0x1d4ed8,
+        scale: 1.0,
+        power: 72,
+        contact: 74,
+        velocity: 70,
+        control: 72,
+        skillName: '新秀鬥志',
+        skillDesc: '基本能力穩定發揮'
+    },
+    {
+        id: 'p_flash',
+        name: '疾風陳傑',
+        number: '7',
+        rarity: 'SR',
+        role: '游擊手',
+        jerseyColor: 0x0f172a,
+        trimColor: 0x38bdf8,
+        scale: 0.98,
+        power: 80,
+        contact: 88,
+        velocity: 78,
+        control: 82,
+        skillName: '安打製造機',
+        skillDesc: '甜蜜點判定範圍 +12%'
+    },
+    {
+        id: 'p_ace',
+        name: '火球王建民風',
+        number: '40',
+        rarity: 'SR',
+        role: '王牌投手',
+        jerseyColor: 0x1e3a8a,
+        trimColor: 0xfbbf24,
+        scale: 1.05,
+        power: 76,
+        contact: 75,
+        velocity: 91,
+        control: 89,
+        skillName: '滾地球大師',
+        skillDesc: '投球模式精準度區間擴大'
+    },
+    {
+        id: 'p_thor',
+        name: '雷神索爾',
+        number: '99',
+        rarity: 'SSR',
+        role: '指定打擊',
+        jerseyColor: 0x7f1d1d,
+        trimColor: 0xfbbf24,
+        scale: 1.1,
+        power: 98,
+        contact: 90,
+        velocity: 82,
+        control: 80,
+        skillName: '滿壘之王',
+        skillDesc: '全壘打飛行距離與得分 +25%'
+    },
+    {
+        id: 'p_shohei',
+        name: '二刀流翔平',
+        number: '17',
+        rarity: 'SSR',
+        role: '二刀流傳奇',
+        jerseyColor: 0x4c1d95,
+        trimColor: 0xfde047,
+        scale: 1.07,
+        power: 96,
+        contact: 94,
+        velocity: 98,
+        control: 95,
+        skillName: '無雙二刀流',
+        skillDesc: '投打全屬性大幅強化 + 三振機器'
+    }
+];
+
+const MISSIONS_CATALOG = [
+    { id: 'm_hr3', title: '重砲轟炸機', desc: '累積擊出 3 支全壘打', statKey: 'totalHR', target: 3, rewardType: 'coins', amount: 1200, xp: 250, icon: '💣' },
+    { id: 'm_k2', title: 'K 博士三振秀', desc: '在投打對決中投出 2 次三振', statKey: 'totalK', target: 2, rewardType: 'gems', amount: 45, xp: 300, icon: '⚡' },
+    { id: 'm_target3', title: '神準狙擊手', desc: '在日常標靶賽擊中 3 次光圈標靶', statKey: 'totalTargets', target: 3, rewardType: 'tokens', amount: 40, xp: 250, icon: '🎯' },
+    { id: 'm_games3', title: '球場常勝軍', desc: '完成任意 3 場對決比賽', statKey: 'gamesPlayed', target: 3, rewardType: 'gems', amount: 60, xp: 400, icon: '🏆' }
+];
+
+const BATS_CATALOG = [
+    {
+        id: 'bat_wood',
+        name: '經典白蠟木棒',
+        rarity: '普通',
+        color: 0xd97706,
+        emissive: 0x000000,
+        power: 75,
+        contact: 75,
+        icon: '🏏',
+        desc: '職業聯盟標準白蠟木球棒，手感均衡穩定。',
+        priceType: 'free',
+        price: 0
+    },
+    {
+        id: 'bat_flame',
+        name: '烈焰赤紅戰棒',
+        rarity: '稀有',
+        color: 0xef4444,
+        emissive: 0x7f1d1d,
+        power: 84,
+        contact: 80,
+        icon: '🔥',
+        desc: '注入高溫碳纖維塗層，大幅提升長打飛行初速。',
+        priceType: 'coins',
+        price: 1500
+    },
+    {
+        id: 'bat_gold',
+        name: '黃金王者巨砲',
+        rarity: '史詩',
+        color: 0xfbbf24,
+        emissive: 0x92400e,
+        power: 92,
+        contact: 88,
+        icon: '👑',
+        desc: '2026 冠軍賽季專屬純金鍛造，甜蜜點範圍顯著擴大。',
+        priceType: 'tokens',
+        price: 80
+    },
+    {
+        id: 'bat_plasma',
+        name: '星際電漿光束棒',
+        rarity: '傳說',
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        power: 99,
+        contact: 95,
+        icon: '⚡',
+        desc: '未來科技能量核心驅動，擊球瞬間釋放震撼衝擊波！',
+        priceType: 'gems',
+        price: 100
+    }
+];
+
+const PASS_TIERS = [
+    { lv: 1, free: { type: 'coins', amount: 500, label: '500 金幣', icon: '🪙' }, deluxe: { type: 'gems', amount: 50, label: '50 鑽石', icon: '💎' } },
+    { lv: 2, free: { type: 'tokens', amount: 20, label: '20 代幣', icon: '🔥' }, deluxe: { type: 'coins', amount: 1500, label: '1,500 金幣', icon: '🪙' } },
+    { lv: 3, free: { type: 'coins', amount: 800, label: '800 金幣', icon: '🪙' }, deluxe: { type: 'bat', batId: 'bat_gold', label: '黃金王者巨砲', icon: '👑' } },
+    { lv: 4, free: { type: 'gems', amount: 20, label: '20 鑽石', icon: '💎' }, deluxe: { type: 'tokens', amount: 60, label: '60 代幣', icon: '🔥' } },
+    { lv: 5, free: { type: 'tokens', amount: 35, label: '35 代幣', icon: '🔥' }, deluxe: { type: 'gems', amount: 100, label: '100 鑽石', icon: '💎' } },
+    { lv: 6, free: { type: 'coins', amount: 1200, label: '1,200 金幣', icon: '🪙' }, deluxe: { type: 'coins', amount: 3000, label: '3,000 金幣', icon: '🪙' } },
+    { lv: 7, free: { type: 'gems', amount: 30, label: '30 鑽石', icon: '💎' }, deluxe: { type: 'tokens', amount: 100, label: '100 代幣', icon: '🔥' } },
+    { lv: 8, free: { type: 'tokens', amount: 50, label: '50 代幣', icon: '🔥' }, deluxe: { type: 'bat', batId: 'bat_plasma', label: '星際電漿光束棒', icon: '⚡' } },
+    { lv: 9, free: { type: 'coins', amount: 2000, label: '2,000 金幣', icon: '🪙' }, deluxe: { type: 'gems', amount: 150, label: '150 鑽石', icon: '💎' } },
+    { lv: 10, free: { type: 'gems', amount: 60, label: '60 鑽石', icon: '💎' }, deluxe: { type: 'coins', amount: 8888, label: '8,888 金幣', icon: '🏆' } }
+];
+
+const SHOP_ITEMS = [
+    { id: 'shop_bat_flame', title: '烈焰赤紅戰棒', desc: '稀有球棒 • 力量 84 / 甜蜜點 80', icon: '🔥', currency: 'coins', cost: 1500, rewardType: 'bat', batId: 'bat_flame' },
+    { id: 'shop_bat_gold', title: '黃金王者巨砲', desc: '史詩球棒 • 力量 92 / 甜蜜點 88', icon: '👑', currency: 'tokens', cost: 80, rewardType: 'bat', batId: 'bat_gold' },
+    { id: 'shop_bat_plasma', title: '星際電漿光束棒', desc: '傳說球棒 • 力量 99 / 甜蜜點 95', icon: '⚡', currency: 'gems', cost: 100, rewardType: 'bat', batId: 'bat_plasma' },
+    { id: 'shop_coin_pack', title: '冠軍金幣補給箱', desc: '立即獲得 2,000 金幣', icon: '💰', currency: 'tokens', cost: 30, rewardType: 'coins', amount: 2000 },
+    { id: 'shop_xp_boost', title: '賽季通行證直升券', desc: '立即獲得 +500 賽季經驗值 (升1級)', icon: '🚀', currency: 'gems', cost: 40, rewardType: 'xp', amount: 500 }
+];
+
+const DEFAULT_STATE = {
+    coins: 2500,
+    gems: 180,
+    tokens: 50,
+    playerLv: 1,
+    passXp: 150, // 每 500 XP 升 1 級
+    deluxeUnlocked: false,
+    claimedFree: [],
+    claimedDeluxe: [],
+    ownedBats: ['bat_wood'],
+    equippedBat: 'bat_wood',
+    ownedPlayers: ['p_rookie'],
+    equippedPlayer: 'p_rookie',
+    checkedInToday: false,
+    stadiumTheme: 'night', // 'night' | 'sunset' | 'coast' | 'fireworks'
+    stats: {
+        totalHR: 0,
+        totalK: 0,
+        totalTargets: 0,
+        gamesPlayed: 0
+    },
+    claimedMissions: []
+};
+
+let gameState = loadGameState();
+
+function loadGameState() {
+    try {
+        const raw = localStorage.getItem('baseball_deluxe_2026_v2');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+                ...DEFAULT_STATE,
+                ...parsed,
+                stats: { ...DEFAULT_STATE.stats, ...(parsed.stats || {}) }
+            };
+        }
+    } catch (e) {
+        console.warn('無法讀取存檔', e);
+    }
+    return { ...DEFAULT_STATE };
+}
+
+function saveGameState() {
+    try {
+        localStorage.setItem('baseball_deluxe_2026_v2', JSON.stringify(gameState));
+    } catch (e) {
+        console.warn('無法寫入存檔', e);
+    }
+    updateAllUI();
+}
+
+function showToast(msg) {
+    const el = document.getElementById('toast-msg');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => {
+        el.classList.remove('show');
+    }, 2200);
+}
+
+/**
+ * ============================================================================
+ * 3. Three.js 3D 場景、球場、角色模型與物理引擎
+ * ============================================================================
+ */
+let scene, camera, renderer;
+let stadiumLights = {};
+let batterGroup, batterTorso, batterBodyMesh, batterHelmetMesh, batterLegMeshes = [], batterBatMesh, batterBatGlow;
+let pitcherGroup, pitcherRightArm, pitcherLeftLeg;
+let baseballMesh, ballTrailMesh, targetRingOuter, targetRingInner;
+let skillTargetRings = []; // 日常技巧挑戰的 3D 空中與全壘打牆標靶
+let strikeZoneGridGroup, pitchAimMarker; // 投球模式的九宮格好球帶與瞄準點
+let fireworksParticles = [];
+let sprayHistory = []; // 本局擊球落點紀錄
+
+// 攝影機平滑插值目標
+const camTargetPos = new THREE.Vector3(0, 2.3, 5.2);
+const camTargetLook = new THREE.Vector3(0, 1.3, 0);
+const camCurrentLook = new THREE.Vector3(0, 1.3, 0);
+
+// 遊戲模式狀態 ('lobby' | 'gameplay')
+let currentScreen = 'lobby';
+let selectedMode = 'derby'; // 'derby' | 'duel' | 'target'
+let lobbyRotationY = 0.35;
+let isDraggingLobby = false;
+let lastPointerX = 0;
+
+// 投球與打擊狀態機
+let matchState = {
+    mode: 'derby',
+    ballsLeft: 10,
+    score: 0,
+    homeRuns: 0,
+    combo: 0,
+    maxDist: 0,
+    earnedXp: 0,
+    earnedCoins: 0,
+    earnedTokens: 0,
+    isLeftHanded: false,
+    // 投打對決專用狀態
+    duelHalf: 'top', // 'top' (玩家打擊) | 'bottom' (玩家投球)
+    duelOuts: 0,
+    cpuScore: 0,
+    pitcherSelectedType: 0,
+    pitchAimPos: new THREE.Vector2(0, 1.0),
+    pitchMeterVal: 0,
+    pitchMeterDir: 1,
+    pitchSubState: 'aiming', // 'aiming' | 'metering' | 'thrown'
+    // 通用物理狀態
+    phase: 'idle', // 'idle' | 'windup' | 'pitching' | 'swinging' | 'ball_in_play' | 'ended'
+    pitchStartTime: 0,
+    pitchDuration: 1.15,
+    pitchType: null,
+    ballStartPos: new THREE.Vector3(0, 1.8, -18.4),
+    ballEndPos: new THREE.Vector3(0, 1.05, 0.2),
+    ballVel: new THREE.Vector3(),
+    swingProgress: 0,
+    hasSwung: false,
+    slowMoFactor: 1.0
+};
+
+function initThreeJS() {
+    const container = document.getElementById('mobile-frame');
+    const canvas = document.getElementById('game-canvas');
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060b19);
+    scene.fog = new THREE.FogExp2(0x060b19, 0.0085);
+
+    camera = new THREE.PerspectiveCamera(48, container.clientWidth / container.clientHeight, 0.1, 350);
+    camera.position.copy(camTargetPos);
+
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    buildLighting();
+    buildStadium();
+    buildBatter();
+    buildPitcher();
+    buildBaseballAndTarget();
+    buildPitchingZoneGrid();
+    buildSkillTargets();
+
+    applyStadiumTheme(gameState.stadiumTheme);
+    updateBatterBatVisuals();
+    updateBatterPlayerVisuals();
+    // 大廳拖曳旋轉球員與投球九宮格點擊事件
+    canvas.addEventListener('pointerdown', (e) => {
+        if (currentScreen === 'lobby') {
+            isDraggingLobby = true;
+            lastPointerX = e.clientX;
+        } else if (currentScreen === 'gameplay') {
+            if (matchState.mode === 'duel' && matchState.duelHalf === 'bottom') {
+                handlePitchZoneTap(e);
+            } else {
+                triggerSwing();
+            }
+        }
+    });
+    window.addEventListener('pointermove', (e) => {
+        if (isDraggingLobby && currentScreen === 'lobby') {
+            const dx = e.clientX - lastPointerX;
+            lobbyRotationY += dx * 0.012;
+            lastPointerX = e.clientX;
+        }
+    });
+    window.addEventListener('pointerup', () => {
+        isDraggingLobby = false;
+    });
+}
+
+function onResize() {
+    const container = document.getElementById('mobile-frame');
+    if (!container || !renderer || !camera) return;
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+}
+
+function buildLighting() {
+    const ambient = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.75);
+    scene.add(ambient);
+    stadiumLights.ambient = ambient;
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    dirLight.position.set(18, 35, 22);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 90;
+    const d = 25;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+    stadiumLights.dir = dirLight;
+
+    // 球場巨蛋探照燈光暈
+    const spot1 = new THREE.PointLight(0x38bdf8, 1.2, 80);
+    spot1.position.set(-28, 26, -35);
+    scene.add(spot1);
+    stadiumLights.spot1 = spot1;
+
+    const spot2 = new THREE.PointLight(0xfbbf24, 1.1, 80);
+    spot2.position.set(28, 26, -35);
+    scene.add(spot2);
+    stadiumLights.spot2 = spot2;
+}
+
+// 程式化生成草皮條紋貼圖
+function createTurfTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    const stripes = 16;
+    const h = c.height / stripes;
+    for (let i = 0; i < stripes; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
+        ctx.fillRect(0, i * h, c.width, h);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(8, 8);
+    return tex;
+}
+
+function buildStadium() {
+    // 1. 廣闊草皮外野
+    const turfGeo = new THREE.CircleGeometry(125, 64);
+    const turfMat = new THREE.MeshStandardMaterial({
+        map: createTurfTexture(),
+        roughness: 0.85
+    });
+    const turf = new THREE.Mesh(turfGeo, turfMat);
+    turf.rotation.x = -Math.PI / 2;
+    turf.receiveShadow = true;
+    scene.add(turf);
+
+    // 2. 紅土內野扇形
+    const dirtGeo = new THREE.CircleGeometry(28, 48, Math.PI * 0.25, Math.PI * 0.5);
+    const dirtMat = new THREE.MeshStandardMaterial({ color: 0x9a5b32, roughness: 0.9 });
+    const dirt = new THREE.Mesh(dirtGeo, dirtMat);
+    dirt.rotation.x = -Math.PI / 2;
+    dirt.rotation.z = Math.PI * 0.5;
+    dirt.position.set(0, 0.015, 2);
+    dirt.receiveShadow = true;
+    scene.add(dirt);
+
+    // 本壘區紅土圓圈
+    const homeDirt = new THREE.Mesh(new THREE.CircleGeometry(3.8, 32), dirtMat);
+    homeDirt.rotation.x = -Math.PI / 2;
+    homeDirt.position.set(0, 0.02, 0);
+    homeDirt.receiveShadow = true;
+    scene.add(homeDirt);
+
+    // 本壘板
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    const homePlate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.45), plateMat);
+    homePlate.position.set(0, 0.03, 0.2);
+    scene.add(homePlate);
+
+    // 打擊區白線框
+    const boxLineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    [-0.95, 0.95].forEach(xPos => {
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 1.8), boxLineMat);
+        line.rotation.x = -Math.PI / 2;
+        line.position.set(xPos, 0.03, 0.2);
+        scene.add(line);
+    });
+
+    // 投手丘
+    const moundGeo = new THREE.CylinderGeometry(1.6, 2.6, 0.28, 32);
+    const mound = new THREE.Mesh(moundGeo, dirtMat);
+    mound.position.set(0, 0.14, -18.4);
+    mound.receiveShadow = true;
+    scene.add(mound);
+
+    const rubber = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.16), plateMat);
+    rubber.position.set(0, 0.29, -18.4);
+    scene.add(rubber);
+
+    // 3. 全壘打弧形大牆（距離本壘約 95 單位）
+    const wallRadius = 95;
+    const wallArc = Math.PI * 0.65;
+    const wallGeo = new THREE.CylinderGeometry(wallRadius, wallRadius, 4.5, 48, 1, true, Math.PI - wallArc / 2, wallArc);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, side: THREE.DoubleSide, roughness: 0.6 });
+    const wall = new THREE.Mesh(wallGeo, wallMat);
+    wall.position.set(0, 2.25, 0);
+    scene.add(wall);
+
+    // 全壘打牆頂黃色標線
+    const topLineGeo = new THREE.TorusGeometry(wallRadius, 0.18, 8, 48, wallArc);
+    const topLineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const topLine = new THREE.Mesh(topLineGeo, topLineMat);
+    topLine.rotation.x = Math.PI / 2;
+    topLine.rotation.z = Math.PI / 2 - wallArc / 2;
+    topLine.position.set(0, 4.5, 0);
+    scene.add(topLine);
+
+    // 4. 外野雙層看台與計分板建築
+    const standGeo = new THREE.CylinderGeometry(106, 97, 14, 48, 1, true, Math.PI - wallArc / 2, wallArc);
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, side: THREE.DoubleSide });
+    const stand = new THREE.Mesh(standGeo, standMat);
+    stand.position.set(0, 9, 0);
+    scene.add(stand);
+
+    // 中外野豪華記分板螢幕
+    const boardGroup = new THREE.Group();
+    boardGroup.position.set(0, 14, -102);
+    const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(28, 11, 1.5), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    const boardScreen = new THREE.Mesh(new THREE.PlaneGeometry(26, 9.5), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
+    boardScreen.position.z = 0.8;
+    boardGroup.add(boardFrame, boardScreen);
+    scene.add(boardGroup);
+
+    // 5. 大巨蛋頂部發光環形燈帶
+    const roofRing = new THREE.Mesh(
+        new THREE.TorusGeometry(92, 0.6, 8, 64),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+    );
+    roofRing.rotation.x = Math.PI / 2;
+    roofRing.position.set(0, 34, -20);
+    scene.add(roofRing);
+}
+
+// 建立 3D 擊球員角色與手持球棒
+function buildBatter() {
+    batterGroup = new THREE.Group();
+    batterGroup.position.set(-0.85, 0, 0.25); // 預設右打站位
+
+    const jerseyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.6 });
+    const helmetMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.4, roughness: 0.2 });
+
+    // 雙腿
+    const legGeo = new THREE.CylinderGeometry(0.13, 0.11, 0.85, 12);
+    const leftLeg = new THREE.Mesh(legGeo, jerseyMat);
+    leftLeg.position.set(-0.18, 0.42, 0);
+    leftLeg.castShadow = true;
+    const rightLeg = new THREE.Mesh(legGeo, jerseyMat);
+    rightLeg.position.set(0.18, 0.42, 0);
+    rightLeg.castShadow = true;
+    batterLegMeshes = [leftLeg, rightLeg];
+    batterGroup.add(leftLeg, rightLeg);
+
+    // 身體軀幹群組（揮棒時旋轉）
+    batterTorso = new THREE.Group();
+    batterTorso.position.set(0, 0.85, 0);
+    batterGroup.add(batterTorso);
+
+    batterBodyMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.72, 16), jerseyMat);
+    batterBodyMesh.position.y = 0.36;
+    batterBodyMesh.castShadow = true;
+    batterTorso.add(batterBodyMesh);
+
+    // 球衣金色腰帶與背號飾條
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+    belt.position.y = 0.04;
+    batterTorso.add(belt);
+
+    // 頭部與頭盔
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), skinMat);
+    head.position.set(0, 0.9, 0);
+    batterHelmetMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.65), helmetMat);
+    batterHelmetMesh.position.set(0, 0.92, 0);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.18), trimMat);
+    visor.position.set(0.1, 0.93, 0.12);
+    batterTorso.add(head, batterHelmetMesh, visor);
+    // 手臂與球棒樞軸
+    const batPivot = new THREE.Group();
+    batPivot.position.set(0.22, 0.62, 0.15);
+    batPivot.rotation.set(0.3, -0.4, -0.55); // 預備舉棒姿勢
+    batterTorso.add(batPivot);
+    batterTorso.userData.batPivot = batPivot;
+
+    // 球棒幾何體
+    const batGeo = new THREE.CylinderGeometry(0.055, 0.025, 1.05, 16);
+    const batMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.3 });
+    batterBatMesh = new THREE.Mesh(batGeo, batMat);
+    batterBatMesh.position.set(0, 0.52, 0);
+    batterBatMesh.castShadow = true;
+    batPivot.add(batterBatMesh);
+
+    // 球棒能量外圈光暈（傳說/史詩球棒顯示）
+    const glowGeo = new THREE.CylinderGeometry(0.072, 0.035, 1.08, 16);
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0 });
+    batterBatGlow = new THREE.Mesh(glowGeo, glowMat);
+    batterBatGlow.position.set(0, 0.52, 0);
+    batPivot.add(batterBatGlow);
+
+    scene.add(batterGroup);
+}
+
+// 更新角色手持球棒外觀（隨裝備切換即時變化）
+function updateBatterBatVisuals() {
+    const batData = BATS_CATALOG.find(b => b.id === gameState.equippedBat) || BATS_CATALOG[0];
+    if (!batterBatMesh) return;
+    batterBatMesh.material.color.setHex(batData.color);
+    batterBatMesh.material.emissive.setHex(batData.emissive);
+    if (batData.id === 'bat_plasma' || batData.id === 'bat_gold' || matchState.combo >= 3) {
+        batterBatGlow.material.color.setHex(matchState.combo >= 3 ? 0xf97316 : batData.color);
+        batterBatGlow.material.opacity = 0.35;
+    } else {
+        batterBatGlow.material.opacity = 0.0;
+    }
+}
+
+// 更新 3D 球員外觀（球衣顏色、頭盔與體型比例）
+function updateBatterPlayerVisuals() {
+    const pData = PLAYERS_CATALOG.find(p => p.id === gameState.equippedPlayer) || PLAYERS_CATALOG[0];
+    if (!batterGroup || !batterBodyMesh) return;
+    batterBodyMesh.material.color.setHex(pData.jerseyColor);
+    batterHelmetMesh.material.color.setHex(pData.trimColor);
+    batterLegMeshes.forEach(leg => leg.material.color.setHex(pData.jerseyColor));
+    const s = pData.scale || 1.0;
+    batterGroup.scale.set(matchState.isLeftHanded && currentScreen === 'gameplay' ? -s : s, s, s);
+}
+
+// 建立 3D 投手模型
+function buildPitcher() {
+    pitcherGroup = new THREE.Group();
+    pitcherGroup.position.set(0, 0.28, -18.4);
+
+    const uniformMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdba74 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.75, 14), uniformMat);
+    body.position.y = 1.15;
+    body.castShadow = true;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 14), skinMat);
+    head.position.y = 1.72;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), uniformMat);
+    cap.position.y = 1.74;
+
+    pitcherLeftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.82, 10), pantsMat);
+    pitcherLeftLeg.position.set(0.16, 0.42, 0);
+
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.82, 10), pantsMat);
+    rightLeg.position.set(-0.16, 0.42, 0);
+
+    pitcherRightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.68, 10), uniformMat);
+    pitcherRightArm.position.set(-0.32, 1.35, 0);
+
+    pitcherGroup.add(body, head, cap, pitcherLeftLeg, rightLeg, pitcherRightArm);
+    scene.add(pitcherGroup);
+}
+
+// 建立棒球與本壘板進壘預判光圈
+function buildBaseballAndTarget() {
+    const ballGeo = new THREE.SphereGeometry(0.11, 16, 16);
+    const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x334155, roughness: 0.3 });
+    baseballMesh = new THREE.Mesh(ballGeo, ballMat);
+    baseballMesh.castShadow = true;
+    baseballMesh.visible = false;
+    scene.add(baseballMesh);
+
+    // 球體尾跡光暈
+    const trailGeo = new THREE.SphereGeometry(0.17, 12, 12);
+    const trailMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.45 });
+    ballTrailMesh = new THREE.Mesh(trailGeo, trailMat);
+    baseballMesh.add(ballTrailMesh);
+
+    // 好球帶外圈（固定大小）
+    const outerGeo = new THREE.RingGeometry(0.42, 0.48, 32);
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+    targetRingOuter = new THREE.Mesh(outerGeo, outerMat);
+    targetRingOuter.position.set(0, 1.05, 0.2);
+    targetRingOuter.visible = false;
+    scene.add(targetRingOuter);
+
+    // 動態縮小進壘光圈
+    const innerGeo = new THREE.RingGeometry(0.36, 0.44, 32);
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+    targetRingInner = new THREE.Mesh(innerGeo, innerMat);
+    targetRingInner.position.set(0, 1.05, 0.22);
+    targetRingInner.visible = false;
+    scene.add(targetRingInner);
+}
+
+// 建立投球模式專用的九宮格好球帶與瞄準光點
+function buildPitchingZoneGrid() {
+    strikeZoneGridGroup = new THREE.Group();
+    strikeZoneGridGroup.position.set(0, 1.0, 0.2);
+
+    const frameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.75, 0.85, 0.02));
+    const frameMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+    strikeZoneGridGroup.add(new THREE.LineSegments(frameGeo, frameMat));
+
+    const bgPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.75, 0.85),
+        new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+    );
+    strikeZoneGridGroup.add(bgPlane);
+
+    // 瞄準準心球
+    pitchAimMarker = new THREE.Mesh(
+        new THREE.RingGeometry(0.06, 0.1, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+    );
+    pitchAimMarker.position.set(0, 0, 0.02);
+    strikeZoneGridGroup.add(pitchAimMarker);
+
+    strikeZoneGridGroup.visible = false;
+    scene.add(strikeZoneGridGroup);
+}
+
+// 建立日常技巧挑戰模式的 3D 標靶光圈
+function buildSkillTargets() {
+    const configs = [
+        { pos: new THREE.Vector3(-22, 9, -55), radius: 5.5, pts: 400, color: 0x34d399 },
+        { pos: new THREE.Vector3(0, 14, -75), radius: 6.5, pts: 600, color: 0xfbbf24 },
+        { pos: new THREE.Vector3(24, 10, -58), radius: 5.5, pts: 400, color: 0x38bdf8 }
+    ];
+    configs.forEach(cfg => {
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(cfg.radius, 0.45, 12, 36),
+            new THREE.MeshBasicMaterial({ color: cfg.color })
+        );
+        ring.position.copy(cfg.pos);
+        ring.userData = { radius: cfg.radius, pts: cfg.pts, baseY: cfg.pos.y };
+        ring.visible = false;
+        scene.add(ring);
+        skillTargetRings.push(ring);
+    });
+}
+
+// 4 種動態天氣與球場主題循環切換
+const STADIUM_THEMES = [
+    { id: 'night', name: '夜間巨蛋', icon: '🏟️', bg: 0x060b19, fog: 0x060b19, amb: 0xdbeafe, dir: 0xffffff },
+    { id: 'sunset', name: '黃昏夕陽', icon: '🌇', bg: 0x3b1d36, fog: 0x3b1d36, amb: 0xfed7aa, dir: 0xfb923c },
+    { id: 'coast', name: '晴空海岸', icon: '🌊', bg: 0x0284c7, fog: 0x38bdf8, amb: 0xfef9c3, dir: 0xffffff },
+    { id: 'fireworks', name: '總冠軍夜', icon: '🎆', bg: 0x1e1b4b, fog: 0x1e1b4b, amb: 0xfde047, dir: 0xf472b6 }
+];
+
+function applyStadiumTheme(themeId) {
+    const t = STADIUM_THEMES.find(item => item.id === themeId) || STADIUM_THEMES[0];
+    scene.background.setHex(t.bg);
+    scene.fog.color.setHex(t.fog);
+    stadiumLights.ambient.color.setHex(t.amb);
+    stadiumLights.dir.color.setHex(t.dir);
+    document.getElementById('theme-icon').textContent = t.icon;
+    document.getElementById('theme-label').textContent = t.name;
+}
+
+function cycleStadiumTheme() {
+    sfx.playClick();
+    const idx = STADIUM_THEMES.findIndex(t => t.id === gameState.stadiumTheme);
+    const next = STADIUM_THEMES[(idx + 1) % STADIUM_THEMES.length];
+    gameState.stadiumTheme = next.id;
+    applyStadiumTheme(next.id);
+    saveGameState();
+    showToast(`已切換為【${next.name}】球場氣氛！`);
+}
+
+/**
+ * ============================================================================
+ * 4. 三大核心模式（全壘打大賽 / 1v1 投打對決 / 日常標靶挑戰）與落點雷達圖
+ * ============================================================================
+ */
+const PITCH_TYPES = [
+    { name: '四縫線直球', speedKmh: 158, duration: 1.02, curveX: 0, curveY: 0 },
+    { name: '犀利滑球', speedKmh: 144, duration: 1.12, curveX: 0.34, curveY: -0.18 },
+    { name: '12-6 大曲球', speedKmh: 125, duration: 1.32, curveX: -0.15, curveY: -0.52 },
+    { name: '指叉變速球', speedKmh: 136, duration: 1.24, curveX: 0.12, curveY: -0.38 }
+];
+
+function selectGameMode(mode) {
+    sfx.playClick();
+    selectedMode = mode;
+    ['derby', 'duel', 'target'].forEach(m => {
+        const el = document.getElementById(`mode-card-${m}`);
+        if (m === mode) {
+            el.className = 'glass-card rounded-xl p-2 text-center border-2 border-amber-400 bg-amber-500/20 transition';
+        } else {
+            el.className = 'glass-card rounded-xl p-2 text-center border border-slate-700 opacity-75 transition';
+        }
+    });
+
+    const titleEl = document.getElementById('start-btn-title');
+    const subEl = document.getElementById('start-btn-sub');
+    if (mode === 'derby') {
+        titleEl.textContent = '開始全壘打大賽';
+        subEl.textContent = 'HOME RUN DERBY • 連擊火熱 2X 挑戰';
+    } else if (mode === 'duel') {
+        titleEl.textContent = '開始 1v1 投打對決';
+        subEl.textContent = 'PITCH & BAT DUEL • 半局攻守交替對決';
+    } else {
+        titleEl.textContent = '開始日常標靶挑戰';
+        subEl.textContent = 'DAILY SKILL TARGET • 擊中光圈贏取海量代幣';
+    }
+}
+
+// 繪製右上角迷你球場落點雷達圖 (Spray Chart)
+function renderSprayChart() {
+    const canvas = document.getElementById('spray-chart-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const cy = h - 10;
+
+    // 繪製扇形球場草皮與全壘打牆弧線
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, 56, -Math.PI * 0.78, -Math.PI * 0.22);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(22, 101, 52, 0.7)';
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 內野菱形
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - 14, cy - 14);
+    ctx.lineTo(cx, cy - 28);
+    ctx.lineTo(cx + 14, cy - 14);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 繪製歷史擊球軌跡與落點
+    sprayHistory.forEach(hit => {
+        const normDist = Math.min(hit.dist / 145, 1.08) * 52;
+        const rad = -Math.PI * 0.5 + hit.angle * 0.65;
+        const px = cx + Math.cos(rad) * normDist;
+        const py = cy + Math.sin(rad) * normDist;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(px, py);
+        ctx.strokeStyle = hit.isHR ? 'rgba(251, 191, 36, 0.65)' : 'rgba(56, 189, 248, 0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(px, py, hit.isHR ? 3.2 : 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = hit.isHR ? '#fbbf24' : '#38bdf8';
+        ctx.fill();
+    });
+}
+
+function startGameMode() {
+    sfx.playClick();
+    currentScreen = 'gameplay';
+    matchState.mode = selectedMode;
+    sprayHistory = [];
+    renderSprayChart();
+
+    document.getElementById('lobby-ui').classList.add('hidden');
+    document.getElementById('gameplay-ui').classList.remove('hidden');
+
+    // 重置單局數據
+    matchState.ballsLeft = selectedMode === 'duel' ? 99 : 10;
+    matchState.score = 0;
+    matchState.homeRuns = 0;
+    matchState.combo = 0;
+    matchState.maxDist = 0;
+    matchState.earnedXp = 0;
+    matchState.earnedCoins = 0;
+    matchState.earnedTokens = 0;
+    matchState.slowMoFactor = 1.0;
+    matchState.duelHalf = 'top';
+    matchState.duelOuts = 0;
+    matchState.cpuScore = 0;
+
+    // 顯示或隱藏日常標靶光圈
+    skillTargetRings.forEach(r => r.visible = (selectedMode === 'target'));
+
+    // 依據模式調整 HUD 欄位標題
+    const duelPill = document.getElementById('duel-count-pill');
+    if (selectedMode === 'duel') {
+        duelPill.classList.remove('hidden');
+        document.getElementById('hud-col1-label').textContent = '我方得分';
+        document.getElementById('hud-col2-label').textContent = '對手得分';
+        document.getElementById('hud-col3-label').textContent = '出局數';
+    } else {
+        duelPill.classList.add('hidden');
+        document.getElementById('hud-col1-label').textContent = '總積分';
+        document.getElementById('hud-col2-label').textContent = '全壘打';
+        document.getElementById('hud-col3-label').textContent = '剩餘球數';
+    }
+
+    switchToBattingPhase();
+    updateGameplayHUD();
+
+    setTimeout(() => {
+        if (currentScreen === 'gameplay') startNextPitch();
+    }, 800);
+}
+
+function switchToBattingPhase() {
+    matchState.duelHalf = 'top';
+    strikeZoneGridGroup.visible = false;
+    document.getElementById('batting-controls').classList.remove('hidden');
+    document.getElementById('pitching-controls').classList.add('hidden');
+    document.getElementById('btn-hand').classList.remove('hidden');
+    updateBatterPosition();
+    updateBatterPlayerVisuals();
+    setCameraToBatting();
+}
+
+function switchToPitchingPhase() {
+    matchState.duelHalf = 'bottom';
+    matchState.duelOuts = 0;
+    matchState.phase = 'idle';
+    matchState.pitchSubState = 'aiming';
+
+    targetRingOuter.visible = false;
+    targetRingInner.visible = false;
+    baseballMesh.visible = false;
+    strikeZoneGridGroup.visible = true;
+
+    document.getElementById('batting-controls').classList.add('hidden');
+    document.getElementById('pitching-controls').classList.remove('hidden');
+    document.getElementById('pitch-meter-wrap').classList.add('hidden');
+    document.getElementById('btn-hand').classList.add('hidden');
+    document.getElementById('btn-throw-ball').textContent = '⚾ 開始蓄力投球';
+
+    const pData = PLAYERS_CATALOG.find(p => p.id === gameState.equippedPlayer) || PLAYERS_CATALOG[0];
+    document.getElementById('pitcher-hud-name').textContent = pData.name;
+
+    // 攝影機切換至投手丘後方視角
+    camTargetPos.set(0.45, 2.35, -21.2);
+    camTargetLook.set(0, 1.0, 0.2);
+    updateGameplayHUD();
+    showHitBanner('1局下 守備投球', '選擇球種並瞄準好球帶三振對手！', false);
+}
+
+function exitToLobby() {
+    sfx.playClick();
+    currentScreen = 'lobby';
+    matchState.phase = 'idle';
+    baseballMesh.visible = false;
+    targetRingOuter.visible = false;
+    targetRingInner.visible = false;
+    strikeZoneGridGroup.visible = false;
+    skillTargetRings.forEach(r => r.visible = false);
+
+    closeModal('modal-summary');
+    document.getElementById('gameplay-ui').classList.add('hidden');
+    document.getElementById('lobby-ui').classList.remove('hidden');
+
+    // 恢復大廳展示視角
+    batterGroup.position.set(0, 0, 0.5);
+    batterGroup.rotation.y = lobbyRotationY;
+    resetBatterPose();
+    updateBatterPlayerVisuals();
+    updateBatterBatVisuals();
+    camTargetPos.set(0, 2.2, 4.8);
+    camTargetLook.set(0, 1.25, 0);
+    updateAllUI();
+}
+
+function restartGameFromSummary() {
+    closeModal('modal-summary');
+    startGameMode();
+}
+
+function setCameraToBatting() {
+    const xOffset = matchState.isLeftHanded ? 0.55 : -0.55;
+    camTargetPos.set(xOffset, 2.15, 4.4);
+    camTargetLook.set(0, 1.15, -10);
+}
+
+function toggleBatterHand() {
+    sfx.playClick();
+    matchState.isLeftHanded = !matchState.isLeftHanded;
+    document.getElementById('btn-hand').textContent = matchState.isLeftHanded ? '左打' : '右打';
+    updateBatterPosition();
+    setCameraToBatting();
+}
+
+function updateBatterPosition() {
+    if (currentScreen !== 'gameplay') return;
+    const pData = PLAYERS_CATALOG.find(p => p.id === gameState.equippedPlayer) || PLAYERS_CATALOG[0];
+    const s = pData.scale || 1.0;
+    if (matchState.isLeftHanded) {
+        batterGroup.position.set(0.85, 0, 0.25);
+        batterGroup.scale.set(-s, s, s);
+        batterGroup.rotation.y = -0.25;
+    } else {
+        batterGroup.position.set(-0.85, 0, 0.25);
+        batterGroup.scale.set(s, s, s);
+        batterGroup.rotation.y = 0.25;
+    }
+}
+// 開始下一球投球流程（打擊回合）
+function startNextPitch() {
+    if (currentScreen !== 'gameplay') return;
+
+    // 檢查模式結束或攻守交替條件
+    if (matchState.mode === 'duel') {
+        if (matchState.duelHalf === 'top' && matchState.duelOuts >= 2) {
+            switchToPitchingPhase();
+            return;
+        }
+        if (matchState.duelHalf === 'bottom' && matchState.duelOuts >= 2) {
+            finishMatch();
+            return;
+        }
+        if (matchState.duelHalf === 'bottom') {
+            preparePlayerPitchTurn();
+            return;
+        }
+    } else if (matchState.ballsLeft <= 0) {
+        finishMatch();
+        return;
+    }
+
+    matchState.phase = 'windup';
+    matchState.hasSwung = false;
+    matchState.swingProgress = 0;
+    matchState.slowMoFactor = 1.0;
+    resetBatterPose();
+    setCameraToBatting();
+
+    document.getElementById('hit-result-overlay').classList.add('hidden');
+    document.getElementById('timing-hint').textContent = '投手準備中... 盯緊來球！';
+
+    // 隨機選擇球種
+    const p = PITCH_TYPES[Math.floor(Math.random() * PITCH_TYPES.length)];
+    matchState.pitchType = p;
+    matchState.pitchDuration = p.duration;
+
+    const pill = document.getElementById('pitch-info-pill');
+    document.getElementById('pitch-type-text').textContent = p.name;
+    document.getElementById('pitch-speed-text').textContent = `${p.speedKmh + Math.floor(Math.random() * 5 - 2)} km/h`;
+    pill.style.opacity = '1';
+
+    // 預判光圈顯示於本壘板上方
+    const targetX = (Math.random() - 0.5) * 0.32;
+    const targetY = 0.95 + (Math.random() - 0.5) * 0.22;
+    matchState.ballEndPos.set(targetX, targetY, 0.2);
+
+    targetRingOuter.position.set(targetX, targetY, 0.2);
+    targetRingInner.position.set(targetX, targetY, 0.22);
+    targetRingOuter.visible = true;
+    targetRingInner.visible = true;
+    targetRingInner.scale.set(2.8, 2.8, 1);
+    targetRingInner.material.color.setHex(0x38bdf8);
+
+    // 投手抬腿蓄力 0.75 秒後出手
+    matchState.windupStart = performance.now();
+}
+
+// 玩家點擊揮棒
+function triggerSwing() {
+    if (currentScreen !== 'gameplay') return;
+    if (matchState.hasSwung) return;
+    if (matchState.phase !== 'pitching' && matchState.phase !== 'windup') return;
+
+    matchState.hasSwung = true;
+    matchState.swingProgress = 0.01;
+    sfx.playSwing();
+
+    if (matchState.phase === 'windup') {
+        // 太早揮棒
+        resolveSwingResult(999);
+        return;
+    }
+
+    // 計算揮棒時機誤差（0 為完美正中甜蜜點）
+    const now = performance.now();
+    const elapsed = (now - matchState.pitchStartTime) / 1000;
+    const progress = elapsed / matchState.pitchDuration; // 1.0 代表球剛好抵達本壘板中心
+    const diff = progress - 0.96; // 最佳擊球點約在 0.96
+    resolveSwingResult(diff);
+}
+
+function resolveSwingResult(diff) {
+    const batData = BATS_CATALOG.find(b => b.id === gameState.equippedBat) || BATS_CATALOG[0];
+    const pData = PLAYERS_CATALOG.find(p => p.id === gameState.equippedPlayer) || PLAYERS_CATALOG[0];
+    const totalContact = Math.min(100, (batData.contact + pData.contact) / 2 + (pData.id === 'p_flash' ? 8 : 0));
+    const totalPower = Math.min(105, (batData.power + pData.power) / 2);
+
+    const contactBonus = (totalContact - 70) * 0.0018;
+    const absDiff = Math.abs(diff);
+
+    targetRingOuter.visible = false;
+    targetRingInner.visible = false;
+
+    if (absDiff <= 0.068 + contactBonus) {
+        launchBall('HR', diff, totalPower, pData);
+    } else if (absDiff <= 0.145 + contactBonus) {
+        launchBall('2B', diff, totalPower, pData);
+    } else if (absDiff <= 0.225 + contactBonus) {
+        launchBall('1B', diff, totalPower, pData);
+    } else {
+        // 揮棒落空好球
+        showHitBanner('STRIKE!', '揮棒落空 • 時機偏差', false);
+        matchState.combo = 0;
+        updateBatterBatVisuals();
+        if (matchState.mode === 'duel') {
+            matchState.duelOuts++;
+        } else {
+            matchState.ballsLeft--;
+        }
+        updateGameplayHUD();
+        matchState.phase = 'idle';
+        setTimeout(() => {
+            baseballMesh.visible = false;
+            startNextPitch();
+        }, 1150);
+    }
+}
+
+function launchBall(hitType, diff, totalPower, pData) {
+    matchState.phase = 'ball_in_play';
+    if (matchState.mode !== 'duel') matchState.ballsLeft--;
+    matchState.combo++;
+    updateBatterBatVisuals();
+
+    const isHR = hitType === 'HR';
+    const isFever = matchState.combo >= 3;
+    const scoreMult = isFever ? 2 : 1;
+    sfx.playBatHit(isHR);
+
+    const powerScale = 0.86 + (totalPower / 100) * 0.36;
+    const sideAngle = diff * 2.4;
+
+    let speed = 29 * powerScale;
+    let launchAngle = 0.32;
+    let distMeters = 76;
+    let pts = 150 * scoreMult;
+    let title = isFever ? '🔥 FEVER HIT! 安打' : 'HIT! 一壘安打';
+
+    if (hitType === '2B') {
+        speed = 37 * powerScale;
+        launchAngle = 0.44;
+        distMeters = Math.round(94 + Math.random() * 12);
+        pts = (300 + matchState.combo * 50) * scoreMult;
+        title = isFever ? '🔥 FEVER DOUBLE!' : 'DOUBLE! 二壘安打';
+    } else if (isHR) {
+        speed = 47 * powerScale;
+        launchAngle = 0.56;
+        const skillDistBonus = pData.id === 'p_thor' ? 12 : 0;
+        distMeters = Math.round(122 + (totalPower - 70) * 0.75 + skillDistBonus + Math.random() * 16);
+        pts = (600 + matchState.combo * 100) * scoreMult;
+        title = isFever ? '🔥 FEVER HOME RUN!' : 'HOME RUN! 全壘打';
+        matchState.homeRuns++;
+        gameState.stats.totalHR++;
+        matchState.slowMoFactor = 0.45;
+        spawnFireworks(new THREE.Vector3(Math.sin(sideAngle) * 45, 22, -85));
+    }
+
+    if (distMeters > matchState.maxDist) matchState.maxDist = distMeters;
+
+    // 記錄至落點雷達圖 (Spray Chart)
+    const exitVelKmh = Math.round(speed * 3.65);
+    sprayHistory.push({ dist: distMeters, angle: sideAngle, isHR });
+    renderSprayChart();
+
+    if (matchState.mode === 'duel') {
+        matchState.score += isHR ? 2 : 1;
+    } else {
+        matchState.score += pts;
+    }
+
+    const xpGain = (isHR ? 120 : (hitType === '2B' ? 60 : 35)) * scoreMult;
+    const coinGain = (isHR ? 180 : (hitType === '2B' ? 80 : 40)) * scoreMult;
+    const tokenGain = (isHR ? 12 : (hitType === '2B' ? 4 : 1)) * scoreMult;
+
+    matchState.earnedXp += xpGain;
+    matchState.earnedCoins += coinGain;
+    matchState.earnedTokens += tokenGain;
+
+    gameState.coins += coinGain;
+    gameState.tokens += tokenGain;
+    gameState.passXp += xpGain;
+    gameState.playerLv = Math.floor(gameState.passXp / 500) + 1;
+    saveGameState();
+
+    matchState.ballVel.set(
+        Math.sin(sideAngle) * speed,
+        Math.sin(launchAngle) * speed,
+        -Math.cos(sideAngle) * Math.cos(launchAngle) * speed
+    );
+
+    updateGameplayHUD();
+    const scoreSub = matchState.mode === 'duel' ? `我方得分 +${isHR ? 2 : 1}` : `+${pts} 分`;
+    showHitBanner(title, `距離 ${distMeters}m • 初速 ${exitVelKmh}km/h • ${scoreSub}`, isHR);
+
+    setTimeout(() => {
+        matchState.slowMoFactor = 1.0;
+        baseballMesh.visible = false;
+        startNextPitch();
+    }, isHR ? 2500 : 1750);
+}
+
+/**
+ * ============================================================================
+ * 4B. 3D 投球模式邏輯（投打對決下半局守備）
+ * ============================================================================
+ */
+function preparePlayerPitchTurn() {
+    matchState.phase = 'idle';
+    matchState.pitchSubState = 'aiming';
+    baseballMesh.visible = false;
+    document.getElementById('hit-result-overlay').classList.add('hidden');
+    document.getElementById('pitch-meter-wrap').classList.add('hidden');
+    document.getElementById('btn-throw-ball').textContent = '⚾ 開始蓄力投球';
+    strikeZoneGridGroup.visible = true;
+}
+
+function selectPitchToThrow(idx) {
+    sfx.playClick();
+    matchState.pitcherSelectedType = idx;
+    for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`pbtn-${i}`);
+        if (i === idx) {
+            btn.className = 'py-1.5 px-1 rounded-xl bg-amber-500/30 border border-amber-400 text-[10px] font-black text-white';
+        } else {
+            btn.className = 'py-1.5 px-1 rounded-xl bg-slate-800/90 border border-slate-700 text-[10px] font-bold text-slate-300';
+        }
+    }
+}
+
+function handlePitchZoneTap(e) {
+    if (matchState.pitchSubState !== 'aiming') return;
+    const container = document.getElementById('mobile-frame');
+    const rect = container.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    // 限制瞄準點在好球帶範圍內
+    const aimX = THREE.MathUtils.clamp(-nx * 0.45, -0.32, 0.32);
+    const aimY = THREE.MathUtils.clamp(ny * 0.65 + 1.05, 0.65, 1.38);
+    matchState.pitchAimPos.set(aimX, aimY);
+    pitchAimMarker.position.set(aimX, aimY - 1.0, 0.02);
+}
+
+function handlePitchActionBtn() {
+    sfx.playClick();
+    if (matchState.pitchSubState === 'aiming') {
+        matchState.pitchSubState = 'metering';
+        matchState.pitchMeterVal = 0;
+        matchState.pitchMeterDir = 1;
+        document.getElementById('pitch-meter-wrap').classList.remove('hidden');
+        document.getElementById('btn-throw-ball').textContent = '🔥 精準出手！';
+    } else if (matchState.pitchSubState === 'metering') {
+        executePlayerPitch();
+    }
+}
+
+function executePlayerPitch() {
+    matchState.pitchSubState = 'thrown';
+    document.getElementById('pitch-meter-wrap').classList.add('hidden');
+    strikeZoneGridGroup.visible = false;
+
+    const pType = PITCH_TYPES[matchState.pitcherSelectedType];
+    const pData = PLAYERS_CATALOG.find(p => p.id === gameState.equippedPlayer) || PLAYERS_CATALOG[0];
+    const accuracyErr = Math.abs(matchState.pitchMeterVal - 50); // 0 為完美中心
+    const sweetSpotWidth = pData.id === 'p_ace' || pData.id === 'p_shohei' ? 14 : 9;
+
+    // 啟動 3D 投球飛行動畫
+    matchState.phase = 'player_pitching';
+    matchState.pitchStartTime = performance.now();
+    matchState.pitchType = pType;
+    matchState.pitchDuration = pType.duration * 0.92;
+    matchState.ballEndPos.set(
+        matchState.pitchAimPos.x + (accuracyErr > sweetSpotWidth ? (Math.random() - 0.5) * 0.25 : 0),
+        matchState.pitchAimPos.y,
+        0.2
+    );
+    baseballMesh.visible = true;
+    baseballMesh.position.copy(matchState.ballStartPos);
+
+    // 依據投球精準度判定電腦打者結果
+    setTimeout(() => {
+        if (currentScreen !== 'gameplay') return;
+        baseballMesh.visible = false;
+        if (accuracyErr <= sweetSpotWidth) {
+            // 完美投球 -> 三振出局！
+            sfx.playStrikeoutCall();
+            matchState.duelOuts++;
+            gameState.stats.totalK++;
+            matchState.earnedXp += 100;
+            matchState.earnedCoins += 120;
+            gameState.passXp += 100;
+            gameState.coins += 120;
+            saveGameState();
+            showHitBanner('STRIKEOUT! 三振出局', `完美控球 ${pType.name} • +100 XP`, true);
+        } else if (accuracyErr <= 24) {
+            // 滾地球出局
+            sfx.playCatcherMitt();
+            matchState.duelOuts++;
+            showHitBanner('GROUND OUT! 滾地出局', '成功壓制對手打線！', false);
+        } else {
+            // 失投被對手敲安打得分
+            sfx.playBatHit(false);
+            matchState.cpuScore += 1;
+            showHitBanner('CPU HIT! 失投被敲安', '對手攻下 1 分！注意控球節奏', false);
+        }
+        updateGameplayHUD();
+        setTimeout(() => startNextPitch(), 1500);
+    }, matchState.pitchDuration * 1000);
+}
+
+function showHitBanner(title, sub, isHR) {
+    const overlay = document.getElementById('hit-result-overlay');
+    const titleEl = document.getElementById('hit-result-title');
+    const subEl = document.getElementById('hit-result-sub');
+
+    titleEl.textContent = title;
+    subEl.textContent = sub;
+
+    overlay.classList.remove('hidden');
+    titleEl.classList.remove('animate-banner');
+    void titleEl.offsetWidth; // 觸發重繪
+    titleEl.classList.add('animate-banner');
+}
+
+function spawnFireworks(centerPos) {
+    const colors = [0xfbbf24, 0xef4444, 0x38bdf8, 0xa855f7, 0x4ade80];
+    for (let i = 0; i < 45; i++) {
+        const geo = new THREE.SphereGeometry(0.32, 6, 6);
+        const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+        const p = new THREE.Mesh(geo, mat);
+        p.position.copy(centerPos);
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI;
+        const spd = 8 + Math.random() * 14;
+        p.userData.vel = new THREE.Vector3(
+            Math.sin(phi) * Math.cos(theta) * spd,
+            Math.cos(phi) * spd,
+            Math.sin(phi) * Math.sin(theta) * spd
+        );
+        p.userData.life = 1.4;
+        scene.add(p);
+        fireworksParticles.push(p);
+    }
+}
+
+function updateGameplayHUD() {
+    if (matchState.mode === 'duel') {
+        document.getElementById('hud-score').textContent = matchState.score;
+        document.getElementById('hud-hr').textContent = matchState.cpuScore;
+        document.getElementById('hud-balls').textContent = `${matchState.duelOuts}/2`;
+        document.getElementById('duel-half-text').textContent = matchState.duelHalf === 'top' ? '1局上 進攻' : '1局下 投球';
+        document.getElementById('duel-outs').textContent = matchState.duelOuts;
+    } else {
+        document.getElementById('hud-score').textContent = matchState.score.toLocaleString();
+        document.getElementById('hud-hr').textContent = matchState.homeRuns;
+        document.getElementById('hud-balls').textContent = matchState.ballsLeft;
+    }
+
+    document.getElementById('hud-combo').textContent = matchState.combo;
+    document.getElementById('hud-xp').textContent = matchState.earnedXp;
+
+    const feverBadge = document.getElementById('fever-badge');
+    const scoreBox = document.getElementById('hud-scoreboard');
+    if (matchState.combo >= 3 && matchState.mode !== 'duel') {
+        feverBadge.classList.remove('hidden');
+        scoreBox.classList.add('fever-glow');
+    } else {
+        feverBadge.classList.add('hidden');
+        scoreBox.classList.remove('fever-glow');
+    }
+}
+
+function finishMatch() {
+    matchState.phase = 'ended';
+    gameState.stats.gamesPlayed++;
+    saveGameState();
+    sfx.playReward();
+
+    if (matchState.mode === 'duel') {
+        const win = matchState.score >= matchState.cpuScore;
+        document.getElementById('sum-title').textContent = win ? '🏆 投打對決勝利！' : '⚔️ 惜敗對手一籌！';
+        document.getElementById('sum-subtitle').textContent = `最終比數 我方 ${matchState.score} : ${matchState.cpuScore} 對手`;
+        document.getElementById('sum-stat1-label').textContent = '我方得分';
+        document.getElementById('sum-stat2-label').textContent = '對手得分';
+        document.getElementById('sum-score').textContent = matchState.score;
+        document.getElementById('sum-hr').textContent = matchState.cpuScore;
+    } else {
+        document.getElementById('sum-title').textContent = '🏆 對決挑戰完成！';
+        document.getElementById('sum-subtitle').textContent = '2026 冠軍賽季積分已結算';
+        document.getElementById('sum-stat1-label').textContent = '最終得分';
+        document.getElementById('sum-stat2-label').textContent = '全壘打數';
+        document.getElementById('sum-score').textContent = matchState.score.toLocaleString();
+        document.getElementById('sum-hr').textContent = matchState.homeRuns;
+    }
+
+    document.getElementById('sum-dist').textContent = `${matchState.maxDist}m`;
+    document.getElementById('sum-coins').textContent = `+${matchState.earnedCoins}`;
+    document.getElementById('sum-tokens').textContent = `+${matchState.earnedTokens}`;
+    document.getElementById('sum-xp').textContent = `+${matchState.earnedXp} XP`;
+    openModal('modal-summary');
+}
+
+/**
+ * ============================================================================
+ * 5. 主動畫迴圈 (Render & Physics Loop)
+ * ============================================================================
+ */
+let lastFrameTime = performance.now();
+
+function animate(now) {
+    requestAnimationFrame(animate);
+    const rawDt = Math.min((now - lastFrameTime) / 1000, 0.05);
+    lastFrameTime = now;
+    const dt = rawDt * matchState.slowMoFactor;
+
+    // 1. 大廳模式：球員呼吸律動與展示台旋轉
+    if (currentScreen === 'lobby') {
+        batterGroup.position.set(0, Math.sin(now * 0.0025) * 0.03, 0.5);
+        batterGroup.scale.x = 1;
+        batterGroup.rotation.y = lobbyRotationY;
+    }
+
+    // 2. 遊戲模式：投手蓄力、投球軌跡、揮棒動畫與飛球物理
+    if (currentScreen === 'gameplay') {
+        // 揮棒動畫
+        if (matchState.swingProgress > 0 && matchState.swingProgress < 1) {
+            matchState.swingProgress += rawDt * 5.8;
+            const swingAngle = Math.sin(Math.min(matchState.swingProgress, 1) * Math.PI * 0.85);
+            batterTorso.rotation.y = swingAngle * 2.1;
+            const pivot = batterTorso.userData.batPivot;
+            if (pivot) {
+                pivot.rotation.z = -0.55 - swingAngle * 1.1;
+                pivot.rotation.y = -0.4 + swingAngle * 1.6;
+            }
+        }
+
+        // 階段 A：投手抬腿蓄力
+        if (matchState.phase === 'windup') {
+            const wElapsed = (now - matchState.windupStart) / 1000;
+            const wProg = Math.min(wElapsed / 0.75, 1);
+            pitcherLeftLeg.position.y = 0.42 + Math.sin(wProg * Math.PI) * 0.35;
+            pitcherRightArm.rotation.x = -wProg * 2.4;
+
+            if (wProg >= 1) {
+                matchState.phase = 'pitching';
+                matchState.pitchStartTime = now;
+                baseballMesh.visible = true;
+                baseballMesh.position.copy(matchState.ballStartPos);
+                document.getElementById('timing-hint').textContent = '看準進壘光圈！點擊揮棒！';
+            }
+        }
+
+        // 階段 B：白球飛向本壘板
+        if (matchState.phase === 'pitching' || matchState.phase === 'player_pitching') {
+            const elapsed = (now - matchState.pitchStartTime) / 1000;
+            const t = elapsed / matchState.pitchDuration;
+
+            if (t <= 1.22) {
+                const z = THREE.MathUtils.lerp(matchState.ballStartPos.z, matchState.ballEndPos.z, t);
+                const arcCurve = Math.sin(t * Math.PI);
+                const x = THREE.MathUtils.lerp(matchState.ballStartPos.x, matchState.ballEndPos.x, t) + matchState.pitchType.curveX * arcCurve;
+                const y = THREE.MathUtils.lerp(matchState.ballStartPos.y, matchState.ballEndPos.y, t) + 0.35 * arcCurve + matchState.pitchType.curveY * (t * t);
+
+                baseballMesh.position.set(x, y, z);
+                baseballMesh.rotation.x += 18 * dt;
+
+                if (matchState.phase === 'pitching') {
+                    const ringScale = Math.max(0.4, 2.8 - t * 1.85);
+                    targetRingInner.scale.set(ringScale, ringScale, 1);
+                    if (Math.abs(t - 0.96) <= 0.12) {
+                        targetRingInner.material.color.setHex(0x22c55e);
+                    } else {
+                        targetRingInner.material.color.setHex(0x38bdf8);
+                    }
+                }
+            } else if (matchState.phase === 'pitching') {
+                // 未揮棒目送好球
+                matchState.phase = 'idle';
+                targetRingOuter.visible = false;
+                targetRingInner.visible = false;
+                baseballMesh.visible = false;
+                matchState.combo = 0;
+                updateBatterBatVisuals();
+                if (matchState.mode === 'duel') {
+                    matchState.duelOuts++;
+                } else {
+                    matchState.ballsLeft--;
+                }
+                updateGameplayHUD();
+                showHitBanner('LOOKING STRIKE', '目送好球進壘', false);
+                setTimeout(() => startNextPitch(), 1100);
+            }
+        }
+
+        // 階段 C：擊出後飛行物理、標靶碰撞檢測與攝影機跟隨
+        if (matchState.phase === 'ball_in_play') {
+            matchState.ballVel.y -= 14.5 * dt;
+            baseballMesh.position.addScaledVector(matchState.ballVel, dt);
+            baseballMesh.rotation.x -= 22 * dt;
+
+            // 日常標靶挑戰模式：檢測飛球是否穿過空中標靶光圈
+            if (matchState.mode === 'target') {
+                skillTargetRings.forEach(ring => {
+                    if (ring.visible && baseballMesh.position.distanceTo(ring.position) <= ring.userData.radius + 1.8) {
+                        ring.visible = false;
+                        sfx.playReward();
+                        matchState.score += ring.userData.pts;
+                        matchState.earnedTokens += 15;
+                        matchState.earnedXp += 150;
+                        gameState.tokens += 15;
+                        gameState.passXp += 150;
+                        gameState.stats.totalTargets++;
+                        saveGameState();
+                        updateGameplayHUD();
+                        spawnFireworks(ring.position);
+                        showToast(`🎯 命中標靶！額外 +${ring.userData.pts} 分 & +15 代幣！`);
+                        setTimeout(() => { if (currentScreen === 'gameplay' && matchState.mode === 'target') ring.visible = true; }, 3500);
+                    }
+                });
+            }
+
+            // 地面反彈
+            if (baseballMesh.position.y < 0.12) {
+                baseballMesh.position.y = 0.12;
+                matchState.ballVel.y *= -0.45;
+                matchState.ballVel.x *= 0.75;
+                matchState.ballVel.z *= 0.75;
+            }
+
+            camTargetPos.set(
+                baseballMesh.position.x * 0.45,
+                Math.max(2.5, baseballMesh.position.y * 0.55 + 2.2),
+                Math.max(-35, baseballMesh.position.z + 11)
+            );
+            camTargetLook.copy(baseballMesh.position);
+        }
+
+        // 投球精準度節奏條游標擺動
+        if (matchState.mode === 'duel' && matchState.duelHalf === 'bottom' && matchState.pitchSubState === 'metering') {
+            matchState.pitchMeterVal += matchState.pitchMeterDir * rawDt * 135;
+            if (matchState.pitchMeterVal >= 100) {
+                matchState.pitchMeterVal = 100;
+                matchState.pitchMeterDir = -1;
+            } else if (matchState.pitchMeterVal <= 0) {
+                matchState.pitchMeterVal = 0;
+                matchState.pitchMeterDir = 1;
+            }
+            document.getElementById('pitch-meter-cursor').style.left = `${matchState.pitchMeterVal}%`;
+        }
+    }
+
+    // 標靶光圈上下微幅浮動動畫
+    if (matchState.mode === 'target') {
+        skillTargetRings.forEach((ring, idx) => {
+            ring.position.y = ring.userData.baseY + Math.sin(now * 0.002 + idx) * 1.4;
+        });
+    }
+
+    // 3. 更新煙火粒子
+    for (let i = fireworksParticles.length - 1; i >= 0; i--) {
+        const p = fireworksParticles[i];
+        p.userData.life -= rawDt;
+        p.userData.vel.y -= 9.8 * rawDt;
+        p.position.addScaledVector(p.userData.vel, rawDt);
+        p.scale.setScalar(Math.max(0.01, p.userData.life));
+        if (p.userData.life <= 0) {
+            scene.remove(p);
+            fireworksParticles.splice(i, 1);
+        }
+    }
+
+    // 4. 攝影機平滑運鏡插值
+    camera.position.lerp(camTargetPos, 0.08);
+    camCurrentLook.lerp(camTargetLook, 0.1);
+    camera.lookAt(camCurrentLook);
+
+    renderer.render(scene, camera);
+}
+
+/**
+ * ============================================================================
+ * 6. 大廳系統 UI 渲染與互動（賽季通行證、活動商店、球棒庫、每日簽到）
+ * ============================================================================
+ */
+function updateAllUI() {
+    // 貨幣與等級
+    document.getElementById('ui-coins').textContent = gameState.coins.toLocaleString();
+    document.getElementById('ui-gems').textContent = gameState.gems.toLocaleString();
+    document.getElementById('ui-tokens').textContent = gameState.tokens.toLocaleString();
+    document.getElementById('ui-player-lv').textContent = gameState.playerLv;
+
+    // 賽季通行證進度
+    const passLv = Math.min(10, Math.floor(gameState.passXp / 500) + 1);
+    const xpInLv = gameState.passXp % 500;
+    const pct = passLv >= 10 ? 100 : Math.round((xpInLv / 500) * 100);
+
+    document.getElementById('lobby-pass-lv').textContent = passLv;
+    document.getElementById('lobby-pass-bar').style.width = `${pct}%`;
+    document.getElementById('pass-modal-lv').textContent = passLv;
+    document.getElementById('pass-modal-xp').textContent = passLv >= 10 ? 'MAX' : xpInLv;
+    document.getElementById('pass-modal-bar').style.width = `${pct}%`;
+    // 當前裝備球棒與球星綜合戰力資訊
+    const curBat = BATS_CATALOG.find(b => b.id === gameState.equippedBat) || BATS_CATALOG[0];
+    const curPlayer = PLAYERS_CATALOG.find(p => p.id === gameState.equippedPlayer) || PLAYERS_CATALOG[0];
+    document.getElementById('lobby-bat-icon').textContent = curBat.icon;
+    document.getElementById('lobby-bat-name').textContent = curBat.name;
+    document.getElementById('lobby-bat-pwr').textContent = Math.round((curBat.power + curPlayer.power) / 2);
+    document.getElementById('lobby-bat-cnt').textContent = Math.round((curBat.contact + curPlayer.contact) / 2);
+
+    // 大廳展示球星資訊
+    document.getElementById('lobby-star-title').textContent = curPlayer.role;
+    document.getElementById('lobby-star-name').textContent = `#${curPlayer.number} ${curPlayer.name}`;
+    document.getElementById('lobby-player-rarity').textContent = curPlayer.rarity;
+    document.getElementById('lobby-player-display').textContent = `#${curPlayer.number} ${curPlayer.name}`;
+    document.getElementById('lobby-player-skill').textContent = `【${curPlayer.skillName}】`;
+
+    // 任務可領取紅點提示
+    const hasClaimableMission = MISSIONS_CATALOG.some(m =>
+        !gameState.claimedMissions.includes(m.id) && (gameState.stats[m.statKey] || 0) >= m.target
+    );
+    const mDot = document.getElementById('mission-claim-dot');
+    if (hasClaimableMission) mDot.classList.remove('hidden');
+    else mDot.classList.add('hidden');
+
+    // 商店貨幣同步
+    document.getElementById('shop-coins').textContent = gameState.coins.toLocaleString();
+    document.getElementById('shop-gems').textContent = gameState.gems.toLocaleString();
+    document.getElementById('shop-tokens').textContent = gameState.tokens.toLocaleString();
+}
+
+function openModal(id) {
+    sfx.playClick();
+    if (id === 'modal-pass') renderSeasonPassList();
+    if (id === 'modal-shop') renderShopList();
+    if (id === 'modal-gear') renderGearList();
+    if (id === 'modal-roster') renderRosterList();
+    if (id === 'modal-missions') renderMissionsList();
+    document.getElementById(id).classList.add('active');
+}
+
+function closeModal(id) {
+    sfx.playClick();
+    document.getElementById(id).classList.remove('active');
+}
+
+// 每日簽到
+function claimDailyCheckin() {
+    if (gameState.checkedInToday) {
+        sfx.playClick();
+        showToast('今日已完成豪華簽到，明天再來領取吧！');
+        return;
+    }
+    sfx.playReward();
+    gameState.checkedInToday = true;
+    gameState.coins += 1000;
+    gameState.gems += 30;
+    saveGameState();
+    showToast('📅 簽到成功！獲得 1,000 金幣 + 30 鑽石！');
+}
+
+// 一鍵免費體驗解鎖豪華通行證
+function unlockDeluxePass() {
+    sfx.playReward();
+    gameState.deluxeUnlocked = true;
+    saveGameState();
+    renderSeasonPassList();
+    showToast('👑 已啟動豪華版賽季通行證！可領取所有豪華獎勵！');
+}
+
+// 渲染賽季通行證雙軌獎勵
+function renderSeasonPassList() {
+    const container = document.getElementById('pass-tiers-list');
+    const currentPassLv = Math.min(10, Math.floor(gameState.passXp / 500) + 1);
+    container.innerHTML = '';
+
+    PASS_TIERS.forEach(tier => {
+        const unlocked = currentPassLv >= tier.lv;
+        const freeClaimed = gameState.claimedFree.includes(tier.lv);
+        const deluxeClaimed = gameState.claimedDeluxe.includes(tier.lv);
+
+        const row = document.createElement('div');
+        row.className = `grid grid-cols-12 items-center gap-2 p-2 rounded-2xl border ${unlocked ? 'bg-slate-800/80 border-amber-400/40' : 'bg-slate-900/60 border-slate-800 opacity-75'}`;
+
+        row.innerHTML = `
+            <div class="col-span-2 flex flex-col items-center justify-center">
+                <div class="w-8 h-8 rounded-full ${unlocked ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'} font-num text-xs font-black flex items-center justify-center">
+                    ${tier.lv}
+                </div>
+            </div>
+            <div class="col-span-5">
+                ${renderPassCell(tier.lv, 'free', tier.free, unlocked, freeClaimed)}
+            </div>
+            <div class="col-span-5">
+                ${renderPassCell(tier.lv, 'deluxe', tier.deluxe, unlocked && gameState.deluxeUnlocked, deluxeClaimed, !gameState.deluxeUnlocked)}
+            </div>
+        `;
+        container.appendChild(row);
+    });
+}
+
+function renderPassCell(lv, track, reward, canClaim, isClaimed, isLockedDeluxe = false) {
+    let btnHtml = '';
+    if (isClaimed) {
+        btnHtml = `<span class="text-[10px] font-bold text-emerald-400">✔ 已領取</span>`;
+    } else if (isLockedDeluxe) {
+        btnHtml = `<span class="text-[10px] text-amber-400/80">🔒 需豪華版</span>`;
+    } else if (canClaim) {
+        btnHtml = `<button onclick="claimPassReward(${lv}, '${track}')" class="btn-gold px-2.5 py-0.5 rounded-lg text-[10px] font-black text-slate-950">領取</button>`;
+    } else {
+        btnHtml = `<span class="text-[10px] text-slate-500">未達等級</span>`;
+    }
+
+    return `
+        <div class="p-2 rounded-xl bg-slate-950/80 border ${track === 'deluxe' ? 'border-amber-500/30' : 'border-slate-800'} flex flex-col items-center text-center gap-1">
+            <div class="text-lg">${reward.icon}</div>
+            <div class="text-[11px] font-bold text-white leading-tight">${reward.label}</div>
+            ${btnHtml}
+        </div>
+    `;
+}
+
+function claimPassReward(lv, track) {
+    const tier = PASS_TIERS.find(t => t.lv === lv);
+    if (!tier) return;
+    const reward = track === 'free' ? tier.free : tier.deluxe;
+
+    if (track === 'free') {
+        if (gameState.claimedFree.includes(lv)) return;
+        gameState.claimedFree.push(lv);
+    } else {
+        if (!gameState.deluxeUnlocked || gameState.claimedDeluxe.includes(lv)) return;
+        gameState.claimedDeluxe.push(lv);
+    }
+
+    grantRewardObject(reward);
+    sfx.playReward();
+    saveGameState();
+    renderSeasonPassList();
+    showToast(`🎉 領取賽季獎勵：${reward.label}！`);
+}
+
+function grantRewardObject(reward) {
+    if (reward.type === 'coins') gameState.coins += reward.amount;
+    if (reward.type === 'gems') gameState.gems += reward.amount;
+    if (reward.type === 'tokens') gameState.tokens += reward.amount;
+    if (reward.type === 'xp') gameState.passXp += reward.amount;
+    if (reward.type === 'bat') {
+        if (!gameState.ownedBats.includes(reward.batId)) {
+            gameState.ownedBats.push(reward.batId);
+        }
+        gameState.equippedBat = reward.batId;
+        updateBatterBatVisuals();
+    }
+}
+
+// 渲染活動商店
+function renderShopList() {
+    const container = document.getElementById('shop-items-list');
+    container.innerHTML = '';
+
+    SHOP_ITEMS.forEach(item => {
+        const isOwnedBat = item.rewardType === 'bat' && gameState.ownedBats.includes(item.batId);
+        const currencyIcon = item.currency === 'coins' ? '🪙' : (item.currency === 'gems' ? '💎' : '🔥');
+
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-between gap-3';
+        card.innerHTML = `
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-slate-800 border border-amber-400/40 flex items-center justify-center text-2xl shrink-0">
+                    ${item.icon}
+                </div>
+                <div>
+                    <div class="text-sm font-black text-white">${item.title}</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">${item.desc}</div>
+                </div>
+            </div>
+            <div>
+                ${isOwnedBat
+                    ? `<span class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-emerald-400">已擁有</span>`
+                    : `<button onclick="buyShopItem('${item.id}')" class="btn-gold px-3 py-2 rounded-xl text-xs font-black text-slate-950 flex items-center gap-1 whitespace-nowrap">
+                        <span>${currencyIcon}</span>
+                        <span class="font-num">${item.cost}</span>
+                       </button>`
+                }
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function buyShopItem(itemId) {
+    const item = SHOP_ITEMS.find(i => i.id === itemId);
+    if (!item) return;
+
+    if (gameState[item.currency] < item.cost) {
+        sfx.playClick();
+        showToast('貨幣不足！快去打擊對決賺取更多獎勵吧！');
+        return;
+    }
+
+    gameState[item.currency] -= item.cost;
+    grantRewardObject({ type: item.rewardType, batId: item.batId, amount: item.amount });
+    sfx.playReward();
+    saveGameState();
+    renderShopList();
+    showToast(`🛒 兌換成功：${item.title}！`);
+}
+
+// 渲染球棒庫
+function renderGearList() {
+    const container = document.getElementById('gear-bats-list');
+    container.innerHTML = '';
+
+    BATS_CATALOG.forEach(bat => {
+        const owned = gameState.ownedBats.includes(bat.id);
+        const equipped = gameState.equippedBat === bat.id;
+
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-2xl border ${equipped ? 'bg-amber-500/15 border-amber-400' : 'bg-slate-900/90 border-slate-800'} flex flex-col gap-2.5`;
+        card.innerHTML = `
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-slate-800 flex items-center justify-center text-2xl border border-white/10">
+                        ${bat.icon}
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-black text-white">${bat.name}</span>
+                            <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-amber-300 border border-amber-400/30">${bat.rarity}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">${bat.desc}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                <div class="flex gap-4 text-xs">
+                    <span class="text-slate-400">打擊力量 <strong class="font-num text-rose-400">${bat.power}</strong></span>
+                    <span class="text-slate-400">甜蜜點 <strong class="font-num text-emerald-400">${bat.contact}</strong></span>
+                </div>
+                <div>
+                    ${equipped
+                        ? `<span class="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-xs font-bold text-emerald-300">裝備中</span>`
+                        : (owned
+                            ? `<button onclick="equipBat('${bat.id}')" class="btn-royal px-3.5 py-1 rounded-lg text-xs font-bold text-white">裝備</button>`
+                            : `<button onclick="closeModal('modal-gear'); openModal('modal-shop');" class="px-3 py-1 rounded-lg bg-slate-800 text-xs font-bold text-amber-300">前往商店取得</button>`
+                        )
+                    }
+                </div>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function equipBat(batId) {
+    if (!gameState.ownedBats.includes(batId)) return;
+    sfx.playClick();
+    gameState.equippedBat = batId;
+    updateBatterBatVisuals();
+    saveGameState();
+    renderGearList();
+    const bat = BATS_CATALOG.find(b => b.id === batId);
+    showToast(`🏏 已裝備：${bat.name}`);
+}
+
+/**
+ * ============================================================================
+ * 7. 球員招募抽卡 (Gacha)、先發陣容 (Roster) 與成就任務 (Missions)
+ * ============================================================================
+ */
+function pullGacha(count) {
+    const cost = count === 10 ? 270 : 30;
+    if (gameState.gems < cost) {
+        sfx.playClick();
+        showToast('💎 鑽石不足！可透過成就任務或每日簽到獲取鑽石！');
+        return;
+    }
+
+    gameState.gems -= cost;
+    const results = [];
+
+    for (let i = 0; i < count; i++) {
+        let roll = Math.random() * 100;
+        // 十連抽最後一抽保底 SR 以上
+        if (count === 10 && i === 9 && roll > 40) roll = 25;
+
+        let rarity = 'R';
+        if (roll < 8) rarity = 'SSR';
+        else if (roll < 40) rarity = 'SR';
+
+        const pool = PLAYERS_CATALOG.filter(p => p.rarity === rarity);
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        const isNew = !gameState.ownedPlayers.includes(picked.id);
+        if (isNew) {
+            gameState.ownedPlayers.push(picked.id);
+        } else {
+            // 重複獲得轉換為金幣補償
+            gameState.coins += rarity === 'SSR' ? 1000 : (rarity === 'SR' ? 400 : 150);
+        }
+        results.push({ player: picked, isNew });
+    }
+
+    sfx.playReward();
+    saveGameState();
+
+    const box = document.getElementById('gacha-results-box');
+    const grid = document.getElementById('gacha-cards-grid');
+    box.classList.remove('hidden');
+    box.classList.add('flex');
+    grid.innerHTML = '';
+
+    results.forEach(({ player, isNew }) => {
+        const badgeColor = player.rarity === 'SSR' ? 'bg-amber-400 text-slate-950' : (player.rarity === 'SR' ? 'bg-purple-500 text-white' : 'bg-slate-700 text-slate-200');
+        const card = document.createElement('div');
+        card.className = `p-2.5 rounded-xl border ${player.rarity === 'SSR' ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-900 border-slate-700'} flex flex-col gap-1`;
+        card.innerHTML = `
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-black px-1.5 rounded ${badgeColor}">${player.rarity}</span>
+                <span class="text-[9px] font-bold ${isNew ? 'text-emerald-400' : 'text-amber-300'}">${isNew ? 'NEW!' : '轉換金幣'}</span>
+            </div>
+            <div class="text-xs font-black text-white">#${player.number} ${player.name}</div>
+            <div class="text-[10px] text-slate-400">${player.role} • ${player.skillName}</div>
+        `;
+        grid.appendChild(card);
+    });
+
+    showToast(`🌟 招募完成！快前往「先發陣容」切換展示球星！`);
+}
+
+function renderRosterList() {
+    const container = document.getElementById('roster-list');
+    container.innerHTML = '';
+
+    PLAYERS_CATALOG.forEach(p => {
+        const owned = gameState.ownedPlayers.includes(p.id);
+        const equipped = gameState.equippedPlayer === p.id;
+        const badgeColor = p.rarity === 'SSR' ? 'bg-amber-400 text-slate-950' : (p.rarity === 'SR' ? 'bg-purple-500 text-white' : 'bg-slate-700 text-slate-200');
+
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-2xl border ${equipped ? 'bg-cyan-500/15 border-cyan-400' : (owned ? 'bg-slate-900/90 border-slate-700' : 'bg-slate-950/60 border-slate-800 opacity-60')} flex flex-col gap-2`;
+        card.innerHTML = `
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xs font-black px-2 py-0.5 rounded ${badgeColor}">${p.rarity}</span>
+                    <div>
+                        <div class="text-sm font-black text-white">#${p.number} ${p.name} <span class="text-xs font-normal text-slate-400">(${p.role})</span></div>
+                        <div class="text-[11px] text-amber-300">技能【${p.skillName}】：${p.skillDesc}</div>
+                    </div>
+                </div>
+                <div>
+                    ${equipped
+                        ? `<span class="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400 text-xs font-bold text-cyan-300">先發展示中</span>`
+                        : (owned
+                            ? `<button onclick="equipPlayer('${p.id}')" class="btn-royal px-3 py-1 rounded-lg text-xs font-bold text-white">設為先發</button>`
+                            : `<button onclick="closeModal('modal-roster'); openModal('modal-gacha');" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] font-bold text-purple-300">前往招募</button>`
+                        )
+                    }
+                </div>
+            </div>
+            <div class="grid grid-cols-4 gap-1 pt-1.5 border-t border-slate-800 text-[10px] text-center">
+                <div class="text-slate-400">力量 <strong class="font-num text-rose-400">${p.power}</strong></div>
+                <div class="text-slate-400">技巧 <strong class="font-num text-emerald-400">${p.contact}</strong></div>
+                <div class="text-slate-400">球速 <strong class="font-num text-amber-300">${p.velocity}</strong></div>
+                <div class="text-slate-400">控球 <strong class="font-num text-cyan-300">${p.control}</strong></div>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function equipPlayer(playerId) {
+    if (!gameState.ownedPlayers.includes(playerId)) return;
+    sfx.playClick();
+    gameState.equippedPlayer = playerId;
+    updateBatterPlayerVisuals();
+    saveGameState();
+    renderRosterList();
+    const p = PLAYERS_CATALOG.find(item => item.id === playerId);
+    showToast(`🧢 已將【#${p.number} ${p.name}】設為大廳先發展示球星！`);
+}
+
+function renderMissionsList() {
+    const container = document.getElementById('missions-list');
+    container.innerHTML = '';
+
+    MISSIONS_CATALOG.forEach(m => {
+        const cur = Math.min(m.target, gameState.stats[m.statKey] || 0);
+        const done = cur >= m.target;
+        const claimed = gameState.claimedMissions.includes(m.id);
+        const rIcon = m.rewardType === 'coins' ? '🪙' : (m.rewardType === 'gems' ? '💎' : '🔥');
+
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-2xl border ${done && !claimed ? 'bg-emerald-500/15 border-emerald-400' : 'bg-slate-900/90 border-slate-800'} flex items-center justify-between gap-2`;
+        card.innerHTML = `
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">${m.icon}</div>
+                <div>
+                    <div class="text-sm font-black text-white">${m.title}</div>
+                    <div class="text-[11px] text-slate-400">${m.desc} (<span class="font-num text-amber-300">${cur}/${m.target}</span>)</div>
+                    <div class="text-[10px] text-emerald-300 font-bold mt-0.5">獎勵：${rIcon} ${m.amount} + ⭐ ${m.xp} XP</div>
+                </div>
+            </div>
+            <div>
+                ${claimed
+                    ? `<span class="text-xs font-bold text-slate-500">已領取</span>`
+                    : (done
+                        ? `<button onclick="claimMission('${m.id}')" class="btn-gold px-3 py-1.5 rounded-xl text-xs font-black text-slate-950">領取</button>`
+                        : `<span class="text-[11px] font-bold text-slate-400">進行中</span>`
+                    )
+                }
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function claimMission(missionId) {
+    const m = MISSIONS_CATALOG.find(item => item.id === missionId);
+    if (!m || gameState.claimedMissions.includes(missionId)) return;
+    if ((gameState.stats[m.statKey] || 0) < m.target) return;
+
+    gameState.claimedMissions.push(missionId);
+    grantRewardObject({ type: m.rewardType, amount: m.amount });
+    gameState.passXp += m.xp;
+    gameState.playerLv = Math.floor(gameState.passXp / 500) + 1;
+
+    sfx.playReward();
+    saveGameState();
+    renderMissionsList();
+    showToast(`📋 完成成就【${m.title}】！獲得豐厚獎勵！`);
+}
+
+// 音效按鈕綁定
+document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+    const muted = sfx.toggleMute();
+    document.getElementById('btn-sound-toggle').textContent = muted ? '🔇' : '🔊';
+    if (!muted) sfx.playClick();
+});
+
+// 視窗載入後啟動 3D 場景與 UI
+window.onload = function () {
+    initThreeJS();
+    updateAllUI();
+    requestAnimationFrame(animate);
+};
+</script>
+</body>
+</html>
